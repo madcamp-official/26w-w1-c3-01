@@ -29,24 +29,26 @@ claude --version
 
 ## 2. 처음 한 번 설치
 
-새 터미널을 열고 차례로 입력합니다.
+새 터미널을 열고 원하는 위치에서 차례로 입력합니다.
 
 ```bash
-cd /home/jjaeho/projects/campdocs
+git clone https://github.com/madcamp-official/26w-w1-c3-01.git
+cd 26w-w1-c3-01
 ./setup.sh
 ```
+
+아래에서 **저장소 폴더**는 이렇게 받은 `26w-w1-c3-01` 폴더를 말합니다. 명령은 모두 저장소 폴더에서 실행합니다.
 
 - Node, 격리 실행 도구, Railpack, Python 가상환경, Chromium, ffmpeg, 한글 글꼴을 내려받습니다. 관리자 권한은 필요 없습니다.
 - 마지막에 `설치 완료. 실행: CAMPDOCS_ACCESS_CODE=원하는코드 ./run.sh` 가 나오면 끝입니다. 처음에는 인터넷 속도에 따라 몇 분 걸릴 수 있습니다(이미 받아 둔 파일이 있던 시험 환경에서는 약 11초).
 - 여러 번 실행해도 안전합니다. 예전 버전(V1)에서 올라온 경우에도 한 번 더 실행해 주세요. 기존 `data/` 폴더의 결과와 설정은 그대로 쓰입니다.
-- Chromium 라이브러리가 모자라다는 메시지가 나오면 `sudo /home/jjaeho/projects/campdocs/.venv/bin/python -m playwright install-deps chromium` 을 한 번 실행한 뒤 `./setup.sh`를 다시 실행합니다.
+- Chromium 라이브러리가 모자라다는 메시지가 나오면 저장소 폴더에서 `sudo .venv/bin/python -m playwright install-deps chromium` 을 한 번 실행한 뒤 `./setup.sh`를 다시 실행합니다.
 
 ## 3. 시작하기
 
-새 터미널을 열고 입력합니다.
+새 터미널을 열고 저장소 폴더로 이동한 뒤 입력합니다.
 
 ```bash
-cd /home/jjaeho/projects/campdocs
 CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
 ```
 
@@ -55,11 +57,19 @@ CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
 
   ```
   캠프 문서 생성기: http://127.0.0.1:8800/  (입장 코드: 우리캠프코드)
-  데이터 폴더: /home/jjaeho/projects/campdocs/data  · 하루 제한 20회 · 보관 7일 · AI 호출 상한 5회
+  데이터 폴더: <저장소 폴더의 전체 경로>/data  · 하루 제한 20회 · 보관 7일 · AI 호출 상한 5회
   ```
 - 입장 코드를 정하지 않고 `./run.sh`만 실행하면 무작위 코드가 만들어져 터미널에 나옵니다. 그 코드는 `data/config.json`에 저장되어 다음 실행에도 같습니다.
 - 브라우저 주소창에 `http://127.0.0.1:8800/` 을 넣어 엽니다. 브라우저가 Windows에 있어도 같은 주소를 쓰면 됩니다(Windows 브라우저에서는 확인하지 못함).
 - 다른 사람에게도 열려면 앞에 HTTPS 프록시(nginx, Caddy 등)를 두세요(확인하지 못함). 프록시 없이 열려면 `CAMPDOCS_HOST=0.0.0.0` 을 앞에 붙입니다. 이때는 입장 코드를 길게 정하세요.
+
+### Claude 없이 둘러보기 (개발용)
+
+```bash
+CAMPDOCS_AI_PROVIDER=mock CAMPDOCS_DATA_DIR="$PWD/data/mock" CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
+```
+
+Claude를 부르지 않고 저장소도 받지 않으며, 어떤 주소를 넣어도 예제 프로젝트로 문서를 만듭니다. 자세한 내용은 [CONTRIBUTING.md](CONTRIBUTING.md#3-claude-없이-개발하기-mock)를 봅니다.
 
 ## 4. 사용하기
 
@@ -124,7 +134,7 @@ CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
 
 ## 5. 결과와 데이터가 있는 곳
 
-모두 `/home/jjaeho/projects/campdocs/data/` 안에 있습니다.
+기본 설정에서는 모두 저장소 폴더의 `data/` 안에 있습니다.
 
 | 위치 | 내용 |
 |---|---|
@@ -138,13 +148,13 @@ CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
 - `<작업번호>`는 결과 페이지 주소의 마지막 글자입니다(예: `.../jobs/TcHVsshsb1sFX67KAuv3tg`).
 - 다시 열기: 서버를 켜고 그 결과 페이지 주소로 들어가 입장 코드를 넣습니다. 서버를 껐다 켜도 남아 있습니다.
 - **결과는 7일 뒤 자동 삭제됩니다.** 남기고 싶은 결과는 ZIP을 내려받아 따로 보관하세요.
-- 백업: 서버를 끈 뒤 `data` 폴더를 통째로 복사합니다. 예: `cp -a /home/jjaeho/projects/campdocs/data /home/jjaeho/campdocs-data-백업`
+- 백업: 서버를 끈 뒤 `data` 폴더를 통째로 복사합니다. 예: 저장소 폴더에서 `cp -a data ~/campdocs-data-백업`
 - `data`는 삭제하지 마세요. 설정과 작업 기록이 모두 들어 있습니다.
 
 ## 6. 멈추기, 다시 시작, 설정
 
 - **멈추기**: 서버를 띄운 터미널에서 `Ctrl+C`를 누릅니다. 터미널을 닫아도 멈춥니다. 진행 중이던 생성은 끝까지 가지 못할 수 있으니 끝난 뒤에 멈추세요.
-- **다시 시작**: 새 터미널에서 `cd /home/jjaeho/projects/campdocs` 후 `CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh`.
+- **다시 시작**: 새 터미널에서 저장소 폴더로 이동한 뒤 `CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh`.
 - **입장 코드 바꾸기**: 다른 코드를 붙여 다시 시작하면 됩니다. 코드를 붙이지 않고 시작하면 `data/config.json`에 저장된 코드를 씁니다.
 - **설정 바꾸기**: 시작 명령 앞에 `CAMPDOCS_이름=값`을 붙이거나 `data/config.json`에 `"이름": 값`을 적습니다. 환경변수가 우선합니다. 예: 하루 2회로 낮추기 `CAMPDOCS_DAILY_LIMIT=2 ./run.sh` (시작 문구에 "하루 제한 2회"로 나옵니다).
 
@@ -169,7 +179,7 @@ CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
 
 | 보이는 메시지 | 뜻과 해결 |
 |---|---|
-| `먼저 ./setup.sh 를 실행해 주세요.` | 설치가 안 된 상태입니다. `cd /home/jjaeho/projects/campdocs` 후 `./setup.sh`. |
+| `먼저 ./setup.sh 를 실행해 주세요.` | 설치가 안 된 상태입니다. 저장소 폴더에서 `./setup.sh`. |
 | `필요한 프로그램이 없습니다: bwrap (...)` 등 | 해당 프로그램이 없습니다. `sudo apt install bubblewrap socat ripgrep`. |
 | `bubblewrap이 user namespace를 만들 수 없습니다.` | 컴퓨터 설정이 격리 실행을 막고 있습니다. 메시지에 나온 `sudo sysctl -w ...` 명령을 한 번 실행합니다. |
 | `OSError: [Errno 98] Address already in use` | 이미 서버가 떠 있거나 8800 포트를 다른 것이 씁니다. 떠 있는 터미널을 찾아 `Ctrl+C`, 또는 `CAMPDOCS_PORT=8801 ./run.sh`(주소도 8801로). |
@@ -198,6 +208,5 @@ CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
 
 ## 개발자용
 
-- 테스트(로그인 불필요, Claude 대역 `tests/fake_claude.py` 사용, 약 8분): `cd /home/jjaeho/projects/campdocs/tests && ../.venv/bin/python -m unittest test_unit test_v2 test_review test_e2e test_e2e_v2`
+- 설치·로컬 개발·테스트·브랜치와 PR 규칙은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다.
 - 코드는 `campdocs/`, 설치는 `setup.sh`, 실행은 `run.sh`. Claude 대신 쓸 명령은 `CAMPDOCS_CLAUDE_CMD`로 지정합니다.
-- 비교 보고서: `reports/FinPOP_V1_V2_비교보고서.md`
