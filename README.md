@@ -198,6 +198,5 @@ CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
 
 ## 개발자용
 
-- 테스트(로그인 불필요, Claude 대역 `tests/fake_claude.py` 사용, 약 8분): `cd /home/jjaeho/projects/campdocs/tests && ../.venv/bin/python -m unittest test_unit test_v2 test_review test_e2e test_e2e_v2`
+- 설치·로컬 개발·테스트·브랜치와 PR 규칙은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다.
 - 코드는 `campdocs/`, 설치는 `setup.sh`, 실행은 `run.sh`. Claude 대신 쓸 명령은 `CAMPDOCS_CLAUDE_CMD`로 지정합니다.
-- 비교 보고서: `reports/FinPOP_V1_V2_비교보고서.md`
