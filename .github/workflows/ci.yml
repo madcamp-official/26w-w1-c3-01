@@ -45,4 +45,4 @@ jobs:
 
       - name: Run tests
         working-directory: tests
-        run: python -m unittest -v test_unit test_v2 test_review test_capture_timeout.GuardTests
+        run: python -m unittest -v test_unit test_v2 test_review test_mock_provider test_capture_timeout.GuardTests

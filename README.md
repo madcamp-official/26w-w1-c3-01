@@ -63,6 +63,14 @@ CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
 - 브라우저 주소창에 `http://127.0.0.1:8800/` 을 넣어 엽니다. 브라우저가 Windows에 있어도 같은 주소를 쓰면 됩니다(Windows 브라우저에서는 확인하지 못함).
 - 다른 사람에게도 열려면 앞에 HTTPS 프록시(nginx, Caddy 등)를 두세요(확인하지 못함). 프록시 없이 열려면 `CAMPDOCS_HOST=0.0.0.0` 을 앞에 붙입니다. 이때는 입장 코드를 길게 정하세요.
 
+### Claude 없이 둘러보기 (개발용)
+
+```bash
+CAMPDOCS_AI_PROVIDER=mock CAMPDOCS_DATA_DIR="$PWD/data/mock" CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
+```
+
+Claude를 부르지 않고 저장소도 받지 않으며, 어떤 주소를 넣어도 예제 프로젝트로 문서를 만듭니다. 자세한 내용은 [CONTRIBUTING.md](CONTRIBUTING.md#3-claude-없이-개발하기-mock)를 봅니다.
+
 ## 4. 사용하기
 
 ### 입장

@@ -30,24 +30,31 @@ CAMPDOCS_ACCESS_CODE=dev-code ./run.sh      # http://127.0.0.1:8800/
 
 ## 3. Claude 없이 개발하기 (mock)
 
-### `CAMPDOCS_AI_PROVIDER=mock` — 아직 쓸 수 없음
-
 ```bash
-CAMPDOCS_AI_PROVIDER=mock CAMPDOCS_ACCESS_CODE=dev-code ./run.sh
+CAMPDOCS_AI_PROVIDER=mock CAMPDOCS_DATA_DIR="$PWD/data/mock" CAMPDOCS_ACCESS_CODE=dev-code ./run.sh
 ```
 
-이 모드는 `feat/mock-provider` 브랜치에서 구현 중입니다. **`main`에 병합되기 전에는 이 변수가 무시되고 실제 Claude가 호출됩니다.**
-병합하는 PR에서 이 절의 "아직 쓸 수 없음"을 지우고 실제 동작에 맞게 고칩니다.
+`./setup.sh`는 필요하지만 `claude` CLI와 로그인은 필요 없습니다. 화면 위에 "Mock 모드" 안내가 보이면 적용된 것입니다.
 
-### 지금 되는 방법 — 테스트 대역
+| 항목 | mock 모드의 동작 |
+|---|---|
+| AI | `tests/fake_claude.py`가 고정된 답을 돌려줍니다. `CAMPDOCS_CLAUDE_CMD`는 쓰지 않습니다. |
+| 저장소 | 입력한 GitHub 주소는 형식만 확인하고 받지 않습니다. 항상 `tests/fixtures/repos/react-express`를 분석합니다. |
+| 실행·캡처 | 프로젝트를 실행하지 않고 예제 화면 1장을 씁니다. |
+| 배포·시연 영상·노션·대화 공유 링크 | 가져오지 않습니다. 올린 녹화에서 화면을 뽑지도 않습니다. |
+| 문서 생성 | 실제와 같이 Markdown·PDF·ZIP을 만듭니다(Chromium 사용). |
 
-```bash
-CAMPDOCS_CLAUDE_CMD="python3 $PWD/tests/fake_claude.py" CAMPDOCS_ACCESS_CODE=dev-code ./run.sh
-```
+실패 화면 확인:
 
-- Claude 대신 `tests/fake_claude.py`가 고정된 형식의 답을 돌려줍니다. 문장 내용은 가짜입니다.
-- AI 실패 상황은 `FAKE_CLAUDE_MODE=fail`(또는 `quota`, `slow`, `malformed`)을 함께 붙여 확인합니다.
-- AI만 대역입니다. GitHub에서 저장소를 받고, 화면이 필요한 결과물은 그 저장소 코드를 격리 환경에서 실행합니다. 믿을 수 있는 저장소로 시험하세요.
+- 작업 실패: 저장소 주소에 `https://github.com/campdocs/mock-fail`을 넣습니다.
+- AI 실패: `CAMPDOCS_MOCK_AI_MODE=fail`(또는 `quota`, `malformed`)을 붙여 실행합니다. 기본값은 `ok`입니다.
+
+주의:
+
+- 값은 `claude`(기본값) 또는 `mock`입니다. 다른 값이면 서버가 시작되지 않습니다. 변수를 빼면 실제 Claude를 부릅니다.
+- mock에서 만든 작업은 실제 모드에서 결과물을 추가할 수 없고, 반대도 같습니다. 위 명령처럼 데이터 폴더를 나누면 섞이지 않습니다.
+- 하루 생성 횟수 제한(20회)은 mock에도 적용됩니다. 필요하면 `CAMPDOCS_DAILY_LIMIT=200`을 붙입니다.
+- 저장소 분석·격리 실행·캡처를 고칠 때는 mock으로 확인할 수 없습니다. 아래 전체 테스트를 돌리세요.
 
 ## 4. 테스트
 
@@ -55,10 +62,10 @@ CAMPDOCS_CLAUDE_CMD="python3 $PWD/tests/fake_claude.py" CAMPDOCS_ACCESS_CODE=dev
 
 ```bash
 cd tests
-CAMPDOCS_CLAUDE_CMD=false ../.venv/bin/python -m unittest test_unit test_v2 test_review test_capture_timeout.GuardTests
+CAMPDOCS_CLAUDE_CMD=false ../.venv/bin/python -m unittest test_unit test_v2 test_review test_mock_provider test_capture_timeout.GuardTests
 ```
 
-Claude 로그인과 비밀키 없이 돌고, 외부 저장소를 받거나 실행하지 않습니다. Railpack이 없으면 테스트 1개가 건너뜁니다.
+Claude 로그인과 비밀키 없이 돌고, 외부 저장소를 받거나 실행하지 않습니다. Chromium이 필요하며(`./setup.sh`가 설치), Railpack이 없으면 테스트 1개가 건너뜁니다.
 
 ### 전체 테스트 (로컬 전용, 약 8분 이상)
 
@@ -66,7 +73,7 @@ Claude 로그인과 비밀키 없이 돌고, 외부 저장소를 받거나 실�
 
 ```bash
 cd tests
-../.venv/bin/python -m unittest test_unit test_v2 test_review test_capture_timeout test_e2e test_e2e_v2
+../.venv/bin/python -m unittest test_unit test_v2 test_review test_mock_provider test_capture_timeout test_e2e test_e2e_v2
 ```
 
 `campdocs/`의 실행·캡처·격리 코드(`runner.py`, `sandbox.py`, `runplan.py`, `runtimes.py`, `capture*.py`, `worker.py`)나 `setup.sh`를 바꾸면 PR 전에 돌립니다. CI는 이 부분을 검증하지 않습니다.
