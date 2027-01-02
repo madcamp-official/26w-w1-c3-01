@@ -9,7 +9,7 @@ All deployment automation reuses the repository's existing [`setup.sh`](../setup
 ## 1. Design Principles
 
 - **Cloud-agnostic & portable**: Uses only standard Linux utilities (`bash`, `git`, `curl`, `python3`, `bwrap`, and optional `systemd`).
-- **Team preview safety by default**: Team preview deployments default to `CAMPDOCS_AI_PROVIDER=mock` with **no personal AI credentials**. When `CAMPDOCS_AI_PROVIDER=mock`, `deploy/service.sh` explicitly unsets personal AI credential environment variables (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, etc.) before executing `./run.sh`.
+- **Team preview safety (fail-closed by default)**: Team preview deployments default to `CAMPDOCS_DEPLOY_PROFILE=preview`, `CAMPDOCS_AI_PROVIDER=mock`, and `CAMPDOCS_MOCK_AI_MODE=ok` with **no personal AI credentials**. If mock configuration is invalid (for example, a non-mock `CAMPDOCS_AI_PROVIDER` under `preview`, an invalid `CAMPDOCS_MOCK_AI_MODE`, missing mock fixtures, or a missing explicit `--env-file`), `deploy/service.sh` refuses to start instead of falling back to the real Claude CLI. When `CAMPDOCS_AI_PROVIDER=mock`, `deploy/service.sh` also strips personal AI credential environment variables (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, etc.) and neutralizes `CAMPDOCS_CLAUDE_CMD` before executing `./run.sh`.
 - **Single checkout, simple operations**: Standard Git clone + `deploy/.env` (gitignored) + persistent `data/` directory (gitignored).
 - **Flexible service supervision**: Supports system-wide `systemd`, rootless user `systemd --user`, and a zero-root `direct` PID-managed background mode when `systemd` is unavailable.
 
@@ -227,12 +227,13 @@ Deployment state (`previous_rev`, `previous_branch`, `history.tsv`, and direct-m
 
 ## 7. Team Preview vs. Operator Live AI Mode
 
-- **Team Preview (default)**:
-  - `deploy/env.preview.example` sets `CAMPDOCS_AI_PROVIDER=mock`.
-  - `deploy/service.sh run-foreground` defaults `CAMPDOCS_AI_PROVIDER` to `mock` if unset and clears personal AI credential environment variables before invoking `./run.sh`.
+- **Team Preview (default, fail-closed)**:
+  - `deploy/env.preview.example` sets `CAMPDOCS_DEPLOY_PROFILE=preview`, `CAMPDOCS_AI_PROVIDER=mock`, and `CAMPDOCS_MOCK_AI_MODE=ok`.
+  - `deploy/service.sh` enforces fail-closed startup in `preview` profile: invalid `CAMPDOCS_AI_PROVIDER` values, `CAMPDOCS_AI_PROVIDER=claude` under `preview`, invalid `CAMPDOCS_MOCK_AI_MODE` values (must be `ok`, `fail`, `quota`, or `malformed`), or missing bundled mock fixtures (`campdocs/mock_dev.py`, `tests/fake_claude.py`, `tests/fixtures/repos/react-express`, `tests/fixtures/mock/mock_home.png`) abort startup rather than falling back to the real Claude CLI.
+  - Before invoking `./run.sh`, `deploy/service.sh` strips personal AI credential environment variables and overrides `CAMPDOCS_CLAUDE_CMD` to a non-existent sentinel path as defense-in-depth.
   - Safe for shared team preview servers on Azure VMs, KAIST VMs, or lab machines without exposing any individual's API keys or CLI subscription.
 - **Operator Live AI (non-preview, optional)**:
-  - Only configure a non-mock provider on a dedicated operator-controlled machine where the operator intentionally manages credentials outside Git (e.g., local `deploy/.env` with `chmod 600` or interactive CLI login).
+  - Only configure a non-mock provider on a dedicated operator-controlled machine by explicitly setting `CAMPDOCS_DEPLOY_PROFILE=operator` and `CAMPDOCS_AI_PROVIDER=claude` in a local `deploy/.env` (`chmod 600`) outside Git, with credentials managed by the operator.
   - Never commit credentials, `.env` files, or `data/config.json` to Git.
 
 ---

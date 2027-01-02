@@ -8,6 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 ENV_FILE=""
+ENV_FILE_EXPLICIT=0
 MODE_ARG=""
 REMOTE_ARG=""
 REF_ARG=""
@@ -60,6 +61,7 @@ while [ $# -gt 0 ]; do
       ;;
     --env-file)
       ENV_FILE="${2:?--env-file requires a path}"
+      ENV_FILE_EXPLICIT=1
       shift 2
       ;;
     --mode)
@@ -106,8 +108,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+if [ -n "${CAMPDOCS_ENV_FILE:-}" ]; then
+  ENV_FILE_EXPLICIT=1
+fi
 ENV_FILE="$(resolve_env_file "$ENV_FILE")"
-load_env_file "$ENV_FILE"
+load_env_file "$ENV_FILE" 0 "$ENV_FILE_EXPLICIT"
 enforce_preview_ai_defaults
 
 REMOTE="${REMOTE_ARG:-${CAMPDOCS_GIT_REMOTE:-$DEFAULT_GIT_REMOTE}}"

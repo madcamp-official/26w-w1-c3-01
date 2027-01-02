@@ -9,6 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 ENV_FILE=""
+ENV_FILE_EXPLICIT=0
 DATA_DIR_OVERRIDE=""
 REQUIRE_SYSTEMD=0
 REQUIRE_NODE=0
@@ -42,6 +43,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --env-file)
       ENV_FILE="${2:?--env-file requires a path}"
+      ENV_FILE_EXPLICIT=1
       shift 2
       ;;
     --data-dir)
@@ -68,8 +70,14 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+if [ -n "${CAMPDOCS_ENV_FILE:-}" ]; then
+  ENV_FILE_EXPLICIT=1
+fi
 ENV_FILE="$(resolve_env_file "$ENV_FILE")"
-load_env_file "$ENV_FILE"
+ENV_LOAD_ERR=0
+if ! load_env_file "$ENV_FILE" 0 "$ENV_FILE_EXPLICIT"; then
+  ENV_LOAD_ERR=1
+fi
 
 PASS_COUNT=0
 WARN_COUNT=0
@@ -280,22 +288,41 @@ else
   report_fail "Setup tools" "Missing: ${MISSING_TOOLS[*]}. Install: sudo apt install git curl socat ripgrep"
 fi
 
-# 11. Preview AI provider & credential hygiene
+# 11. Preview AI provider, fail-closed validation & credential hygiene
+if [ "$ENV_LOAD_ERR" = "1" ]; then
+  report_fail "Env file" "Explicitly configured env file not found: ${ENV_FILE}"
+fi
+
+DEPLOY_PROFILE="$(resolve_deploy_profile)"
 AI_PROVIDER="$(resolve_ai_provider)"
-if [ "$AI_PROVIDER" = "mock" ]; then
-  FOUND_CREDS=()
-  for var in "${PERSONAL_AI_CREDENTIAL_VARS[@]}"; do
-    if [ -n "${!var:-}" ]; then
-      FOUND_CREDS+=("$var")
-    fi
-  done
-  if [ "${#FOUND_CREDS[@]}" -eq 0 ]; then
-    report_pass "AI preview mode" "CAMPDOCS_AI_PROVIDER=mock with no personal AI credentials present"
+MOCK_MODE="$(resolve_mock_ai_mode)"
+
+if [ "$DEPLOY_PROFILE" != "preview" ] && [ "$DEPLOY_PROFILE" != "operator" ]; then
+  report_fail "AI preview mode" "Invalid CAMPDOCS_DEPLOY_PROFILE='${DEPLOY_PROFILE}' (expected 'preview' or 'operator')."
+elif [ "$DEPLOY_PROFILE" = "preview" ] && [ "$AI_PROVIDER" != "mock" ]; then
+  report_fail "AI preview mode" "Preview profile requires CAMPDOCS_AI_PROVIDER=mock (got '${AI_PROVIDER}'); service will fail closed instead of falling back to real CLI."
+elif [ "$AI_PROVIDER" != "mock" ] && [ "$AI_PROVIDER" != "claude" ]; then
+  report_fail "AI preview mode" "Invalid CAMPDOCS_AI_PROVIDER='${AI_PROVIDER}' (expected 'mock' or 'claude')."
+elif [ "$AI_PROVIDER" = "mock" ]; then
+  if [[ "$MOCK_MODE" != "ok" && "$MOCK_MODE" != "fail" && "$MOCK_MODE" != "quota" && "$MOCK_MODE" != "malformed" ]]; then
+    report_fail "AI preview mode" "Invalid CAMPDOCS_MOCK_AI_MODE='${MOCK_MODE}' (expected ok, fail, quota, or malformed)."
+  elif ! MISSING_MOCK="$(check_mock_provider_assets)"; then
+    report_fail "AI preview mode" "Mock provider assets missing: ${MISSING_MOCK}"
   else
-    report_warn "AI preview mode" "CAMPDOCS_AI_PROVIDER=mock, but personal credential var(s) are set in env: ${FOUND_CREDS[*]}. Remove them from deploy/.env; deploy/service.sh will strip them at launch."
+    FOUND_CREDS=()
+    for var in "${PERSONAL_AI_CREDENTIAL_VARS[@]}"; do
+      if [ -n "${!var:-}" ]; then
+        FOUND_CREDS+=("$var")
+      fi
+    done
+    if [ "${#FOUND_CREDS[@]}" -eq 0 ]; then
+      report_pass "AI preview mode" "profile=${DEPLOY_PROFILE}, CAMPDOCS_AI_PROVIDER=mock (mode=${MOCK_MODE}), mock assets verified, no personal AI credentials present"
+    else
+      report_warn "AI preview mode" "CAMPDOCS_AI_PROVIDER=mock (mode=${MOCK_MODE}), but personal credential var(s) are set in env: ${FOUND_CREDS[*]}. Remove them from deploy/.env; deploy/service.sh will strip them at launch."
+    fi
   fi
 else
-  report_warn "AI preview mode" "CAMPDOCS_AI_PROVIDER=${AI_PROVIDER} (non-mock). Team preview deployments should default to CAMPDOCS_AI_PROVIDER=mock with no personal AI credentials."
+  report_warn "AI preview mode" "profile=${DEPLOY_PROFILE}, CAMPDOCS_AI_PROVIDER=${AI_PROVIDER} (non-mock). Team preview deployments must use CAMPDOCS_DEPLOY_PROFILE=preview and CAMPDOCS_AI_PROVIDER=mock."
 fi
 
 printf '\nSummary: %d passed, %d warnings, %d failed\n' "$PASS_COUNT" "$WARN_COUNT" "$FAIL_COUNT"

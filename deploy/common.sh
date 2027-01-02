@@ -12,8 +12,11 @@ if [ -z "${CAMPDOCS_COMMON_SH_LOADED:-}" ]; then
   DEFAULT_SERVICE_NAME="campdocs"
   DEFAULT_HOST="127.0.0.1"
   DEFAULT_PORT="8800"
+  DEFAULT_DEPLOY_PROFILE="preview"
   DEFAULT_AI_PROVIDER="mock"
+  DEFAULT_MOCK_AI_MODE="ok"
   DEFAULT_GIT_REMOTE="origin"
+  PREVIEW_DISABLED_CLAUDE_CMD="/nonexistent/campdocs-preview-mock-disabled"
 
   # Personal AI credential variables stripped when CAMPDOCS_AI_PROVIDER=mock.
   PERSONAL_AI_CREDENTIAL_VARS=(
@@ -32,10 +35,16 @@ if [ -z "${CAMPDOCS_COMMON_SH_LOADED:-}" ]; then
 
   # Safely load KEY=VALUE pairs from an env file without executing arbitrary shell code.
   # Existing environment variables take precedence unless override=1 is passed.
+  # If required=1 and env_file does not exist, fails closed with exit status 1.
   load_env_file() {
     local env_file="$1"
     local override="${2:-0}"
+    local required="${3:-0}"
     if [ -z "$env_file" ] || [ ! -f "$env_file" ]; then
+      if [ "$required" = "1" ]; then
+        log_error "Environment file not found: ${env_file:-<empty>}"
+        return 1
+      fi
       return 0
     fi
     local line key val
@@ -97,18 +106,111 @@ if [ -z "${CAMPDOCS_COMMON_SH_LOADED:-}" ]; then
     printf '%s\n' "${CAMPDOCS_SERVICE_NAME:-$DEFAULT_SERVICE_NAME}"
   }
 
-  resolve_ai_provider() {
-    printf '%s\n' "${CAMPDOCS_AI_PROVIDER:-$DEFAULT_AI_PROVIDER}"
+  resolve_deploy_profile() {
+    if [ -z "${CAMPDOCS_DEPLOY_PROFILE+x}" ]; then
+      printf '%s\n' "$DEFAULT_DEPLOY_PROFILE"
+    else
+      printf '%s\n' "$CAMPDOCS_DEPLOY_PROFILE"
+    fi
   }
 
+  resolve_ai_provider() {
+    if [ -z "${CAMPDOCS_AI_PROVIDER+x}" ]; then
+      printf '%s\n' "$DEFAULT_AI_PROVIDER"
+    else
+      printf '%s\n' "$CAMPDOCS_AI_PROVIDER"
+    fi
+  }
+
+  resolve_mock_ai_mode() {
+    if [ -z "${CAMPDOCS_MOCK_AI_MODE+x}" ]; then
+      printf '%s\n' "$DEFAULT_MOCK_AI_MODE"
+    else
+      printf '%s\n' "$CAMPDOCS_MOCK_AI_MODE"
+    fi
+  }
+
+  check_mock_provider_assets() {
+    local missing=()
+    local rel
+    for rel in \
+      "campdocs/mock_dev.py" \
+      "tests/fake_claude.py" \
+      "tests/fixtures/repos/react-express" \
+      "tests/fixtures/mock/mock_home.png"
+    do
+      if [ ! -e "$APP_DIR/$rel" ]; then
+        missing+=("$rel")
+      fi
+    done
+    if [ "${#missing[@]}" -gt 0 ]; then
+      printf '%s\n' "${missing[*]}"
+      return 1
+    fi
+    return 0
+  }
+
+  # Validate AI configuration and fail closed on invalid preview/mock settings so
+  # preview deployments never silently fall back to the real Claude CLI.
   enforce_preview_ai_defaults() {
-    export CAMPDOCS_AI_PROVIDER="${CAMPDOCS_AI_PROVIDER:-$DEFAULT_AI_PROVIDER}"
-    if [ "$CAMPDOCS_AI_PROVIDER" = "mock" ]; then
+    local profile provider mock_mode missing_assets
+    profile="$(resolve_deploy_profile)"
+    case "$profile" in
+      preview|operator) ;;
+      *)
+        log_error "Invalid CAMPDOCS_DEPLOY_PROFILE='${profile}' (expected 'preview' or 'operator'). Failing closed."
+        return 1
+        ;;
+    esac
+
+    if [ -z "${CAMPDOCS_AI_PROVIDER+x}" ]; then
+      if [ "$profile" = "preview" ]; then
+        provider="$DEFAULT_AI_PROVIDER"
+      else
+        log_error "CAMPDOCS_AI_PROVIDER must be explicitly set ('claude' or 'mock') when CAMPDOCS_DEPLOY_PROFILE=operator."
+        return 1
+      fi
+    else
+      provider="$CAMPDOCS_AI_PROVIDER"
+    fi
+
+    case "$provider" in
+      mock|claude) ;;
+      *)
+        log_error "Invalid CAMPDOCS_AI_PROVIDER='${provider}' (expected 'mock' or 'claude'). Failing closed without CLI fallback."
+        return 1
+        ;;
+    esac
+
+    if [ "$profile" = "preview" ] && [ "$provider" != "mock" ]; then
+      log_error "Preview profile requires CAMPDOCS_AI_PROVIDER=mock (got '${provider}'). Refusing to fall back to real CLI. Set CAMPDOCS_DEPLOY_PROFILE=operator only on operator-managed hosts."
+      return 1
+    fi
+
+    export CAMPDOCS_DEPLOY_PROFILE="$profile"
+    export CAMPDOCS_AI_PROVIDER="$provider"
+
+    if [ "$provider" = "mock" ]; then
+      mock_mode="$(resolve_mock_ai_mode)"
+      case "$mock_mode" in
+        ok|fail|quota|malformed) ;;
+        *)
+          log_error "Invalid CAMPDOCS_MOCK_AI_MODE='${mock_mode}' (expected ok, fail, quota, or malformed). Failing closed."
+          return 1
+          ;;
+      esac
+      if ! missing_assets="$(check_mock_provider_assets)"; then
+        log_error "Mock provider assets missing (${missing_assets}). Failing closed without CLI fallback."
+        return 1
+      fi
+      export CAMPDOCS_MOCK_AI_MODE="$mock_mode"
+      export CAMPDOCS_CLAUDE_CMD="$PREVIEW_DISABLED_CLAUDE_CMD"
       local var
       for var in "${PERSONAL_AI_CREDENTIAL_VARS[@]}"; do
         unset "$var" 2>/dev/null || true
       done
     fi
+    return 0
   }
 
   normalize_probe_host() {

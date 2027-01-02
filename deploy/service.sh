@@ -51,6 +51,7 @@ COMMAND="$1"
 shift
 
 ENV_FILE=""
+ENV_FILE_EXPLICIT=0
 MODE_ARG=""
 NO_WAIT=0
 WAIT_TIMEOUT=30
@@ -67,6 +68,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --env-file)
       ENV_FILE="${2:?--env-file requires a path}"
+      ENV_FILE_EXPLICIT=1
       shift 2
       ;;
     --mode)
@@ -131,9 +133,25 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+if [ -n "${CAMPDOCS_ENV_FILE:-}" ]; then
+  ENV_FILE_EXPLICIT=1
+fi
 ENV_FILE="$(resolve_env_file "$ENV_FILE")"
-load_env_file "$ENV_FILE"
-enforce_preview_ai_defaults
+case "$COMMAND" in
+  render-systemd|install-systemd|status|logs|stop)
+    load_env_file "$ENV_FILE" 0 0
+    ;;
+  *)
+    load_env_file "$ENV_FILE" 0 "$ENV_FILE_EXPLICIT"
+    ;;
+esac
+case "$COMMAND" in
+  render-systemd|install-systemd|logs|stop)
+    ;;
+  *)
+    enforce_preview_ai_defaults
+    ;;
+esac
 
 SERVICE_NAME="$(resolve_service_name)"
 STATE_DIR="$(resolve_state_dir)"
@@ -324,7 +342,12 @@ cmd_status() {
   printf 'Service    : %s (%s)\n' "$SERVICE_NAME" "$mode"
   printf 'Repo       : %s (%s)\n' "$APP_DIR" "$rev"
   printf 'Env file   : %s\n' "$ENV_FILE"
-  printf 'AI provider: %s\n' "$CAMPDOCS_AI_PROVIDER"
+  printf 'Profile    : %s\n' "${CAMPDOCS_DEPLOY_PROFILE:-$(resolve_deploy_profile)}"
+  if [ "${CAMPDOCS_AI_PROVIDER:-}" = "mock" ]; then
+    printf 'AI provider: mock (mode=%s)\n' "${CAMPDOCS_MOCK_AI_MODE:-$(resolve_mock_ai_mode)}"
+  else
+    printf 'AI provider: %s\n' "${CAMPDOCS_AI_PROVIDER:-$(resolve_ai_provider)}"
+  fi
   printf 'Endpoint   : %s\n' "$url"
   case "$mode" in
     systemd-system)
