@@ -1,0 +1,1 @@
+{"name":"evil-mem","scripts":{"build":"node hog.js","start":"node hog.js"},"dependencies":{}}

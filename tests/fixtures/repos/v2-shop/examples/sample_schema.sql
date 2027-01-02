@@ -1,0 +1,1 @@
+CREATE TABLE sample_products (id INTEGER PRIMARY KEY);

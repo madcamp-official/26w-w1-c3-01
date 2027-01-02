@@ -1,183 +1,203 @@
-# 26w-w1-c3-01
+# 몰입캠프 프로젝트 문서 자동 생성기 (campdocs)
 
-## 공통과제 I : 웹 기반 프로젝트 (2인 1팀)
+공개 GitHub 저장소 주소를 넣으면, 코드를 분석해 기획안·명세서·DB·API 문서 같은 결과물을 만들어 주는 웹 서비스입니다.
+결과는 화면에서 바로 보고, Markdown·PDF·이미지가 든 ZIP 파일로 받을 수 있습니다.
+글 쓰는 부분에만 운영자의 Claude(구독 CLI)를 쓰고, DB·API·화면·커밋 같은 사실은 코드에서 직접 뽑습니다.
 
-**목적:** 공통 과제를 함께 수행하며 웹 개발의 전체 흐름을 빠르게 익히고 협업에 적응하기
+## 1. 미리 필요한 것
 
-**결과물:** 기획부터 배포까지 완료된 웹 서비스와 관련 문서 일체
-
----
-
-## 팀원
-
-| 이름 | 학교 | GitHub | 역할 |
-|---|---|---|---|
-| 팀원 1 |  |  |  |
-| 팀원 2 |  |  |  |
-
----
-
-## 기획안
-
-- **주제:**
-- **목적:**
-- **핵심 기능:**
-  -
-  -
-  -
-- **예상 사용자:**
-- **팀원별 역할:**
-
-
-### 개발 일정
-
-| 날짜 | 목표 |
-|---|---|
-| Day 1 |  |
-| Day 2 |  |
-| Day 3 |  |
-| Day 4 |  |
-| Day 5 |  |
-| Day 6 |  |
-| Day 7 |  |
-
----
-
-## 기능 명세서
-
-| 기능 | 설명 | 우선순위 |
-|---|---|---|
-|  |  | 필수 |
-|  |  | 필수 |
-|  |  | 선택 |
-|  |  | 선택 |
-
----
-
-## IA 및 화면 설계서
-
-### 서비스 구조 (IA)
-
-<!-- Figma 링크 또는 이미지 첨부 -->
-
-### 페이지별 화면 설계
-
-| 페이지 | 주요 UI 요소 | 사용자 행동 | 비고 |
-|---|---|---|---|
-| 메인 |  |  |  |
-|  |  |  |  |
-|  |  |  |  |
-
----
-
-## DB 스키마
-
-<!-- ERD 이미지 또는 테이블 정의 -->
-
-### 테이블 목록
-
-| 테이블명 | 설명 |
-|---|---|
-|  |  |
-|  |  |
-
-### 주요 테이블 스키마
-
-```sql
--- 예시
-CREATE TABLE users (
-  id INT PRIMARY KEY AUTO_INCREMENT,
-  ...
-);
-```
-
----
-
-## API 문서
-
-| Method | Endpoint | 설명 | 요청 | 응답 | 인증 |
-|---|---|---|---|---|---|
-| GET |  |  |  |  |  |
-| POST |  |  |  |  |  |
-| PUT |  |  |  |  |  |
-| DELETE |  |  |  |  |  |
-
----
-
-## 배포 결과물
-
-- **서비스 URL:**
-- **시연 영상:** (선택)
-
-### 실행 방법
+이 컴퓨터는 Linux이고, 명령은 터미널에 입력합니다. 아래 명령으로 각각 있는지 봅니다. 모두 버전이나 경로가 나오면 됩니다.
 
 ```bash
-# 환경 설정
-cp .env.example .env
-
-# 의존성 설치
-npm install   # 또는 pip install -r requirements.txt 등
-
-# 실행
-npm run dev
+python3 --version
+git --version
+curl --version
+bwrap --version
+socat -V
+rg --version
+claude --version
 ```
 
-### 기술 스택
+- 하나라도 "command not found"가 나오면 없는 것입니다. `bwrap`, `socat`, `rg`가 없으면 한 번만 다음을 실행합니다(관리자 암호 필요).
 
-| 분류 | 사용 기술 |
+  ```bash
+  sudo apt install bubblewrap socat ripgrep
+  ```
+- `python3-venv`도 필요합니다. 없으면 `sudo apt install python3-venv`.
+- `claude`는 운영자 계정으로 로그인되어 있어야 합니다. 터미널에서 `claude`를 실행해 대화가 되면 로그인된 것입니다. 안 되어 있으면 `claude` 안에서 로그인합니다.
+- 인터넷이 필요합니다(설치, GitHub에서 저장소 받기).
+
+## 2. 처음 한 번 설치
+
+새 터미널을 열고 차례로 입력합니다.
+
+```bash
+cd /home/jjaeho/projects/campdocs
+./setup.sh
+```
+
+- Node, 격리 실행 도구, Railpack, Python 가상환경, Chromium, ffmpeg, 한글 글꼴을 내려받습니다. 관리자 권한은 필요 없습니다.
+- 마지막에 `설치 완료. 실행: CAMPDOCS_ACCESS_CODE=원하는코드 ./run.sh` 가 나오면 끝입니다. 처음에는 인터넷 속도에 따라 몇 분 걸릴 수 있습니다(이미 받아 둔 파일이 있던 시험 환경에서는 약 11초).
+- 여러 번 실행해도 안전합니다. 예전 버전(V1)에서 올라온 경우에도 한 번 더 실행해 주세요. 기존 `data/` 폴더의 결과와 설정은 그대로 쓰입니다.
+- Chromium 라이브러리가 모자라다는 메시지가 나오면 `sudo /home/jjaeho/projects/campdocs/.venv/bin/python -m playwright install-deps chromium` 을 한 번 실행한 뒤 `./setup.sh`를 다시 실행합니다.
+
+## 3. 시작하기
+
+새 터미널을 열고 입력합니다.
+
+```bash
+cd /home/jjaeho/projects/campdocs
+CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh
+```
+
+- `우리캠프코드`는 원하는 입장 코드로 바꿉니다.
+- 다음 두 줄이 나오면 시작된 것입니다. 이 터미널 창은 계속 열어 둡니다.
+
+  ```
+  캠프 문서 생성기: http://127.0.0.1:8800/  (입장 코드: 우리캠프코드)
+  데이터 폴더: /home/jjaeho/projects/campdocs/data  · 하루 제한 20회 · 보관 7일 · AI 호출 상한 5회
+  ```
+- 입장 코드를 정하지 않고 `./run.sh`만 실행하면 무작위 코드가 만들어져 터미널에 나옵니다. 그 코드는 `data/config.json`에 저장되어 다음 실행에도 같습니다.
+- 브라우저 주소창에 `http://127.0.0.1:8800/` 을 넣어 엽니다. 브라우저가 Windows에 있어도 같은 주소를 쓰면 됩니다(Windows 브라우저에서는 확인하지 못함).
+- 다른 사람에게도 열려면 앞에 HTTPS 프록시(nginx, Caddy 등)를 두세요(확인하지 못함). 프록시 없이 열려면 `CAMPDOCS_HOST=0.0.0.0` 을 앞에 붙입니다. 이때는 입장 코드를 길게 정하세요.
+
+## 4. 사용하기
+
+### 입장
+
+1. 입장 코드 창에 코드를 넣고 **입장**을 누릅니다.
+2. 코드가 틀리면 "입장 코드가 맞지 않습니다."가 나옵니다. 여러 번 틀리면 10분간 막힙니다.
+3. 나갈 때는 오른쪽 위 **나가기**를 누릅니다.
+
+### 문서 만들기
+
+1. **GitHub 저장소 주소 (필수)** 칸에 공개 저장소 주소를 넣습니다. 예: `https://github.com/railwayapp-templates/fastapi`
+2. **1. 역할과 만들 결과물**에서 역할을 고릅니다: 비개발자·바이브 코더, 기획자, 디자이너, 개발자, 인수 개발자, 몰입캠프 제출용, 직접 선택. 역할에 맞는 결과물이 자동으로 체크됩니다.
+   - 처음 화면은 기본 7종(기획안, 기능 명세서, IA·화면 설계서, DB 스키마, API 문서, 배포 결과물, 회고)이 체크된 상태입니다(“9개 선택”으로 표시됩니다).
+   - 체크는 자유롭게 더하고 뺄 수 있습니다. **전체 선택**, **전체 해제**, **역할 추천 구성으로 되돌리기** 버튼이 있습니다.
+   - 하나도 고르지 않고 시작하면 "만들 결과물을 하나 이상 골라 주세요. 결과물을 고르지 않으면 생성을 시작하지 않습니다."가 나오고 시작되지 않습니다.
+3. **2. 선택 입력**은 모두 비워도 됩니다. 배포 주소, 시연 영상 주소, 팀원별 이름·역할·소감, 개발 일정, 기획 메모, 노션 회고 공개 링크, 회고 자유 텍스트를 적을 수 있습니다. 적은 만큼 기획안과 회고가 풍부해집니다.
+4. **3. 화면 자료 (선택)**: 스크린샷(최대 10장, 장당 10MB)과 화면 녹화(최대 3개, 각 100MB, MP4/MOV/WebM)를 올릴 수 있습니다. 직접 실행이 안 되는 앱(네이티브 Android·iOS 등)은 이 자료로 화면을 채웁니다. **화면 자료를 코드의 화면에 자동 연결(이미지를 AI에 보냄)** 을 끄면 이미지를 AI에 보내지 않습니다. 이미지 속 개인정보는 지울 수 없으니 확인하고 올리세요.
+5. **4. AI 대화 기록 (선택)**: 내 대화 기록을 올리려면 **내가 고른 대화 기록을 분석에 쓰는 것에 동의합니다**를 체크해야 합니다. ChatGPT·Claude 내보내기, Claude Code·Codex `.jsonl`, Markdown·TXT 파일, 붙여 넣기, 공유 링크를 쓸 수 있습니다(최대 5개, 각 5MB, 앞 60,000자까지 분석).
+6. **문서 생성 시작**을 누릅니다.
+
+### 기다리고 받기
+
+1. 결과 페이지로 이동합니다. **이 페이지 주소를 저장해 두세요.** 창을 닫아도 같은 주소로 다시 들어와(입장 코드 필요) 진행 상황과 결과를 볼 수 있습니다.
+2. 단계가 1. 분석 → 2. 실행 → 3. 캡처 → 4. 문서 작성 → 5. 묶기 순으로 진행됩니다. 필요 없는 단계는 "(생략)"으로 표시됩니다.
+3. 끝나면 **ZIP 내려받기**와 **공통 프로젝트 모델(JSON)** 링크가 나옵니다. ZIP에는 고른 결과물의 Markdown 파일, `images/` 폴더, `전체문서.pdf`가 들어 있습니다.
+4. 그 아래 **프로젝트 탐색**에서 표시 수준(핵심 요약·구조 이해·상세 정보)과 목적을 바꿔 가며 기능·화면·API·DB·구성 요소를 눌러 오갈 수 있습니다. 이때 AI를 다시 부르지 않습니다.
+5. **화면 이름·화면 자료 연결 고치기**에서 화면 이름을 고쳐 **고친 내용 저장**을 누르면 문서에 '사용자 수정'으로 반영됩니다.
+6. **만들지 않은 결과물 추가 요청**에서 빼놓은 결과물을 더 만들 수 있습니다. 항목마다 "기존 분석만으로 생성(횟수 차감 없음)" 또는 "실행 또는 AI 필요(하루 생성 횟수 1회)"가 적혀 있습니다.
+
+### 처음부터 끝까지 예
+
+1. `https://github.com/railwayapp-templates/fastapi` 를 넣고 역할 **개발자**를 눌러 **문서 생성 시작**을 누릅니다.
+2. 몇 초 뒤 "웹 프로젝트 — FastAPI, Python"이라는 판별 결과와 결과 링크가 나옵니다.
+3. **ZIP 내려받기**를 누르면 `fastapi-문서.zip`이 받아집니다. 안에 `02_기능명세서.md`, `04_DB스키마.md`, `05_API문서.md`, `12_비기능명세표.md`, `15_시스템아키텍처.md`, `전체문서.pdf`, `images/`가 있었습니다.
+4. 기본 7종 그대로 시작하면 화면 3장을 격리 환경에서 실제로 실행해 캡처하고, 약 26초 만에 끝났습니다. 이 시험은 Claude 대신 대역을 썼습니다(실제 Claude로는 한 번에 수십 초 더 걸립니다).
+
+### 시간과 비용
+
+- 하루 생성 횟수는 기본 20회입니다. 접수할 때 1회가 차감되고 화면 위에 "오늘 남은 생성 18/20회"처럼 보입니다. 한 번에 하나씩 차례로 처리하고, 기다리는 건수도 화면에 나옵니다.
+- 코드만 보는 결과물은 몇 초, 실제 실행과 캡처가 필요하면 보통 수십 초~수 분입니다. 실제 Claude로 저장소 하나를 전체 선택(23종)해 만든 기록은 약 154초, AI 호출 4회였습니다. 큰 저장소나 Flutter·Expo 프로젝트는 더 걸립니다.
+- 생성 1회마다 Claude를 최대 5번(기본값) 부릅니다. 운영자 구독의 사용량을 쓰며 별도 결제는 없습니다.
+- 한 번에 걸리는 시간은 40분(2400초)을 넘지 않습니다.
+- 실제 Claude로 전체 생성을 다시 돌려 보지는 않았습니다. 여기서는 Claude가 로그인되어 있는지만 작은 호출 한 번으로 확인했습니다. 노션 링크 가져오기, 대화 기록·화면 녹화 올리기, Flutter·Expo·Android 저장소 실행은 이번 안내를 쓰며 직접 해 보지 못했습니다(확인하지 못함).
+
+### 만들 수 있는 결과물 (23종)
+
+| 분류 | 결과물 |
 |---|---|
-| Frontend |  |
-| Backend |  |
-| Database |  |
-| Deployment |  |
-| 기타 |  |
+| 한눈에 이해 | 프로젝트 요약, 화면별 기능 설명, 데이터 흐름도 |
+| 기획 | 기획안, 요구사항 분석표, 규칙 명세표, 기능 명세서, 비기능 명세표 |
+| 화면·사용자 경험 | IA, 화면 설계서, 사용자 흐름도, 사용자 여정 |
+| 데이터·API | 간소화 ERD, 상세 DB 스키마, API 명세서 |
+| 구조·유지보수 | 시스템 아키텍처, 코드 탐색 가이드, 실행 방법, 개발 이력, 인수인계 가이드 |
+| 제출·공개 | 배포 결과물, 회고(KPT), GitHub README |
 
----
+- IA와 화면 설계서를 함께 고르면 한 파일(`03_IA_화면설계서.md`)이 됩니다. 간소화 ERD와 상세 DB 스키마를 함께 고르면 `04_DB스키마.md` 한 파일이 됩니다.
+- GitHub README를 고르면 `README.md` + `docs/` + `images/` 구조가 되어 저장소에 그대로 올릴 수 있습니다.
+- 화면이 필요한 결과물은 웹·Flutter·Expo 프로젝트를 격리 환경에서 직접 실행해 캡처합니다. 실행이 안 되거나 네이티브 앱이면 배포 주소 캡처 → 올린 화면 자료 → "실제 화면 자료 없음"과 이유 순서로 채웁니다.
+- AI가 실패해도 코드에서 뽑은 DB·API·화면 구조는 그대로 담기고, 해당 부분에 "AI 작성 실패"가 표시됩니다(Claude가 없는 상태로 시험해 확인했습니다).
+- 토큰·API 키·쿠키·비밀번호·이메일·전화번호는 저장과 AI 전달, 문서 출력 전에 지웁니다.
 
-## 회고 문서
+## 5. 결과와 데이터가 있는 곳
 
-> [KPT 방법론 참고](https://velog.io/@habwa/%EB%8B%A8%EA%B8%B0-%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8-%ED%9A%8C%EA%B3%A0-KPT-%EB%B0%A9%EB%B2%95%EB%A1%A0)
+모두 `/home/jjaeho/projects/campdocs/data/` 안에 있습니다.
 
-### Keep — 잘 된 점, 다음에도 유지할 것
+| 위치 | 내용 |
+|---|---|
+| `data/jobs/<작업번호>/out/result.zip` | 받은 ZIP과 같은 파일 |
+| `data/jobs/<작업번호>/model/project_model.json` | 공통 프로젝트 모델 |
+| `data/jobs/<작업번호>/job.json`, `logs/` | 작업 기록, 진행 기록, AI에 보낸 입력(민감정보 지운 상태) |
+| `data/config.json` | 입장 코드와 설정 |
+| `data/usage.json` | 날짜별 생성 횟수 |
+| `data/runtimes/` | 처음 필요할 때 내려받는 Flutter·JDK(용량이 큼) |
 
--
--
--
+- `<작업번호>`는 결과 페이지 주소의 마지막 글자입니다(예: `.../jobs/TcHVsshsb1sFX67KAuv3tg`).
+- 다시 열기: 서버를 켜고 그 결과 페이지 주소로 들어가 입장 코드를 넣습니다. 서버를 껐다 켜도 남아 있습니다.
+- **결과는 7일 뒤 자동 삭제됩니다.** 남기고 싶은 결과는 ZIP을 내려받아 따로 보관하세요.
+- 백업: 서버를 끈 뒤 `data` 폴더를 통째로 복사합니다. 예: `cp -a /home/jjaeho/projects/campdocs/data /home/jjaeho/campdocs-data-백업`
+- `data`는 삭제하지 마세요. 설정과 작업 기록이 모두 들어 있습니다.
 
-### Problem — 아쉬웠던 점, 개선이 필요한 것
+## 6. 멈추기, 다시 시작, 설정
 
--
--
--
+- **멈추기**: 서버를 띄운 터미널에서 `Ctrl+C`를 누릅니다. 터미널을 닫아도 멈춥니다. 진행 중이던 생성은 끝까지 가지 못할 수 있으니 끝난 뒤에 멈추세요.
+- **다시 시작**: 새 터미널에서 `cd /home/jjaeho/projects/campdocs` 후 `CAMPDOCS_ACCESS_CODE=우리캠프코드 ./run.sh`.
+- **입장 코드 바꾸기**: 다른 코드를 붙여 다시 시작하면 됩니다. 코드를 붙이지 않고 시작하면 `data/config.json`에 저장된 코드를 씁니다.
+- **설정 바꾸기**: 시작 명령 앞에 `CAMPDOCS_이름=값`을 붙이거나 `data/config.json`에 `"이름": 값`을 적습니다. 환경변수가 우선합니다. 예: 하루 2회로 낮추기 `CAMPDOCS_DAILY_LIMIT=2 ./run.sh` (시작 문구에 "하루 제한 2회"로 나옵니다).
 
-### Try — 다음번에 시도해볼 것
+| 이름 | 기본값 | 뜻 |
+|---|---|---|
+| `access_code` | (자동 생성) | 입장 코드 |
+| `host`, `port` | 127.0.0.1, 8800 | 접속 주소 |
+| `daily_limit` | 20 | 하루 전체 생성 횟수 |
+| `retention_days` | 7 | 결과 보관 일수 |
+| `ai_call_cap` | 5 | 생성 1회당 Claude 호출 상한 |
+| `claude_cmd`, `claude_model` | claude, (기본 모델) | 부를 명령과 모델 |
+| `max_screens` | 8 | 캡처할 최대 화면 수 |
+| `upload_max_files`, `upload_max_mb` | 10, 10 | 스크린샷 장수·장당 MB |
+| `video_max_files`, `video_max_mb` | 3, 100 | 화면 녹화 개수·MB |
+| `chat_max_files`, `chat_max_mb`, `chat_max_chars` | 5, 5, 60000 | 대화 기록 제한 |
+| `repo_max_mb` | 200 | 받을 수 있는 저장소 크기 |
+| `job_timeout_s` | 2400 | 생성 1회 전체 제한 시간(초) |
+| `install_timeout_s`, `build_timeout_s`, `start_timeout_s` | 900, 900, 150 | 설치·빌드·실행 제한 시간(초) |
+| `mem_limit_mb`, `disk_limit_mb`, `cpu_cores` | 3072, 6144, 4 | 격리 실행 자원 제한 |
 
--
--
--
+## 7. 문제가 생겼을 때
 
-### 팀원별 소감
+| 보이는 메시지 | 뜻과 해결 |
+|---|---|
+| `먼저 ./setup.sh 를 실행해 주세요.` | 설치가 안 된 상태입니다. `cd /home/jjaeho/projects/campdocs` 후 `./setup.sh`. |
+| `필요한 프로그램이 없습니다: bwrap (...)` 등 | 해당 프로그램이 없습니다. `sudo apt install bubblewrap socat ripgrep`. |
+| `bubblewrap이 user namespace를 만들 수 없습니다.` | 컴퓨터 설정이 격리 실행을 막고 있습니다. 메시지에 나온 `sudo sysctl -w ...` 명령을 한 번 실행합니다. |
+| `OSError: [Errno 98] Address already in use` | 이미 서버가 떠 있거나 8800 포트를 다른 것이 씁니다. 떠 있는 터미널을 찾아 `Ctrl+C`, 또는 `CAMPDOCS_PORT=8801 ./run.sh`(주소도 8801로). |
+| 브라우저에서 접속이 안 됨 | 서버 터미널이 열려 있는지, 주소가 `http://127.0.0.1:8800/` 인지 확인합니다. |
+| `입장 코드가 맞지 않습니다.` | 코드를 다시 확인합니다. 잊었으면 `data/config.json`의 `access_code`를 보거나 새 코드를 붙여 다시 시작합니다. |
+| `틀린 시도가 너무 많습니다. 10분 뒤 다시 시도해 주세요.` | 10분 기다립니다. |
+| `GitHub 주소가 아닙니다. https://github.com/소유자/저장소 형식으로 입력해 주세요.` | 주소를 GitHub 저장소 형식으로 고칩니다. |
+| `존재하지 않는 주소입니다. GitHub에 '…' 사용자나 조직이 없습니다.` | 소유자 이름 철자를 확인합니다. |
+| `저장소를 찾을 수 없습니다. 존재하지 않거나 비공개 저장소입니다.` | 주소를 확인합니다. 비공개 저장소는 쓸 수 없으니 공개로 바꿉니다. |
+| `저장소가 너무 큽니다(…MB). 200MB 이하 저장소만 처리합니다.` | 더 작은 저장소를 쓰거나 `repo_max_mb`를 올립니다. |
+| `GitHub에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.` | 인터넷을 확인하고 다시 시도합니다. |
+| `만들 결과물을 하나 이상 골라 주세요. …` | 결과물을 하나 이상 체크합니다. |
+| `오늘 생성 가능 횟수(20회)를 모두 사용했습니다. 내일 다시 이용해 주세요.` | 다음 날까지 기다리거나 `CAMPDOCS_DAILY_LIMIT=더큰수`로 다시 시작합니다. |
+| 결과에 `AI 작성 실패(…): AI(Claude CLI)를 실행할 수 없습니다` | `claude --version`을 실행해 보고, 서버를 띄운 터미널에서 `claude`가 로그인되어 있는지 확인한 뒤 새로 생성합니다. 코드에서 뽑은 부분은 정상입니다. |
+| `AI 사용량이 소진되었습니다` | Claude 사용량이 찰 때까지 기다린 뒤 다시 만듭니다(직접 확인하지 못함). |
+| `AI 응답 시간이 초과되었습니다`, `AI 응답 형식이 올바르지 않습니다` | 다시 생성합니다. 반복되면 `ai_timeout_s`를 올립니다. |
+| `실제 화면 자료 없음` | 실행이 안 된 저장소입니다. 배포 주소를 넣거나 스크린샷·녹화를 올려 다시 만듭니다. 이유는 문서에 적힙니다. |
+| 결과 주소가 열리지 않음 | 7일이 지나 삭제되었을 수 있습니다. |
 
-**팀원 1:**
+## 사용한 오픈소스
 
-> 
+- [Anthropic Sandbox Runtime](https://github.com/anthropic-experimental/sandbox-runtime) 0.0.84 (Apache-2.0) — 설치·빌드·실행의 격리.
+- [Railpack](https://github.com/railwayapp/railpack) 0.46.2 (MIT) — 언어·프레임워크 판별.
+- [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) 0.6.0 (BSD-2, ffmpeg 바이너리는 GPL) — 화면 녹화에서 대표 화면 추출.
+- [Playwright](https://playwright.dev) (Apache-2.0), [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR) (OFL).
 
-**팀원 2:**
+## 개발자용
 
-> 
-
----
-
-## 참고 자료
-
-- [SDD(스펙 주도 개발) 이해하기](https://news.hada.io/topic?id=21338)
-- [Software Design Document Best Practices](https://www.atlassian.com/work-management/project-management/design-document)
-- [IA 정보구조도 작성 방법](https://brunch.co.kr/@nyonyo/7)
-- [기획자 화면설계서 작성법](https://brunch.co.kr/@soup/10)
-- [Figma 와이어프레임 가이드](https://www.figma.com/ko-kr/resource-library/what-is-wireframing/)
-- [무료 Figma 와이어프레임 키트](https://www.figma.com/ko-kr/templates/wireframe-kits/)
-- [와이어프레임 실전](https://www.elancer.co.kr/blog/view?seq=164)
-- [ERD/DB 설계 총정리](https://inpa.tistory.com/entry/DB-%F0%9F%93%9A-%EB%8D%B0%EC%9D%B4%ED%84%B0-%EB%AA%A8%EB%8D%B8%EB%A7%81-%EA%B0%9C%EB%85%90-ERD-%EB%8B%A4%EC%9D%B4%EC%96%B4%EA%B7%B8%EB%9E%A8)
-- [API 명세서 작성 가이드라인](https://velog.io/@sebinChu/BackEnd-API-%EB%AA%85%EC%84%B8%EC%84%9C-%EC%9E%91%EC%84%B1-%EA%B0%80%EC%9D%B4%EB%93%9C-%EB%9D%BC%EC%9D%B8)
-- [좋은 README 작성하는 방법](https://velog.io/@sabo/good-readme)
-- [단기 프로젝트 회고 KPT 방법론](https://velog.io/@habwa/%EB%8B%A8%EA%B8%B0-%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8-%ED%9A%8C%EA%B3%A0-KPT-%EB%B0%A9%EB%B2%95%EB%A1%A0)
+- 테스트(로그인 불필요, Claude 대역 `tests/fake_claude.py` 사용, 약 8분): `cd /home/jjaeho/projects/campdocs/tests && ../.venv/bin/python -m unittest test_unit test_v2 test_review test_e2e test_e2e_v2`
+- 코드는 `campdocs/`, 설치는 `setup.sh`, 실행은 `run.sh`. Claude 대신 쓸 명령은 `CAMPDOCS_CLAUDE_CMD`로 지정합니다.
+- 비교 보고서: `reports/FinPOP_V1_V2_비교보고서.md`
