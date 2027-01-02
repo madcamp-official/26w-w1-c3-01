@@ -54,3 +54,15 @@ DerivedDataCache/
 
 # Godot
 .godot/
+
+# CampDocs runtime files
+.tools/
+.venv/
+data/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+.env
+.env.*
+!.env.example

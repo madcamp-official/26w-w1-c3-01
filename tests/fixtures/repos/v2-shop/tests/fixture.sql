@@ -1,0 +1,1 @@
+CREATE TABLE test_users (id INTEGER PRIMARY KEY);

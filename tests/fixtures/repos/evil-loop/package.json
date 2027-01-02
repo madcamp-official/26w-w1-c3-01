@@ -1,0 +1,1 @@
+{"name":"evil-loop","scripts":{"build":"node spin.js","start":"node spin.js"},"dependencies":{}}

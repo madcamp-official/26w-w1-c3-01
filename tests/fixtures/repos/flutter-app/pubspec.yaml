@@ -1,0 +1,9 @@
+name: habit_app
+description: 습관 기록 앱
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+flutter:
+  uses-material-design: true
