@@ -22,6 +22,8 @@ class Settings:
     retention_days: float = 7.0
     ai_call_cap: int = 5
     ai_timeout_s: int = 300
+    ai_provider: str = "claude"
+    mock_ai_mode: str = "ok"
     claude_cmd: str = "claude"
     claude_model: str = ""
     max_screens: int = 8
@@ -94,6 +96,10 @@ def load(overrides: dict | None = None) -> Settings:
             setattr(s, name, _coerce(env, typ))
         if overrides and name in overrides:
             setattr(s, name, overrides[name])
+    if s.ai_provider not in ("claude", "mock"):
+        raise ValueError("CAMPDOCS_AI_PROVIDER must be claude or mock")
+    if s.ai_provider == "mock" and s.mock_ai_mode not in ("ok", "fail", "quota", "malformed"):
+        raise ValueError("CAMPDOCS_MOCK_AI_MODE must be ok, fail, quota, or malformed")
     s.data.mkdir(parents=True, exist_ok=True)
     changed = False
     if not s.secret:

@@ -1148,7 +1148,7 @@ def _git_mtimes(repo: Path) -> dict[str, int]:
     return times
 
 
-def extract_schema(repo: Path) -> dict:
+def extract_schema(repo: Path, *, use_git: bool = True) -> dict:
     sc = Schema()
     sides = {"test": Schema(), "example": Schema()}   # parsed but never part of the real DB
     alembic: list[dict] = []
@@ -1214,7 +1214,7 @@ def extract_schema(repo: Path) -> dict:
         finally:
             sc = real
     # migrations change what earlier ones created: apply them in their own order
-    mtimes = _git_mtimes(repo)
+    mtimes = _git_mtimes(repo) if use_git else {}
 
     def order(item):
         rel_path = item[0]
