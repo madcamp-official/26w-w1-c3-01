@@ -1,0 +1,48 @@
+# Runs only deterministic tests: no Claude login, no repository secrets, no external repository is cloned or run.
+# The sandbox end-to-end tests (test_e2e*, test_browser_v2) are run locally; see CONTRIBUTING.md.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Safety net: a test that forgets to use tests/fake_claude.py fails instead of calling a real CLI.
+      CAMPDOCS_CLAUDE_CMD: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Check syntax
+        run: |
+          bash -n setup.sh
+          bash -n run.sh
+          python -m compileall -q campdocs tests
+
+      - name: Install test dependencies (versions pinned in setup.sh)
+        run: |
+          playwright=$(sed -n 's/^PLAYWRIGHT_VERSION=\([0-9.]*\).*/\1/p' setup.sh)
+          ffmpeg=$(sed -n 's/^IMAGEIO_FFMPEG_VERSION=\([0-9.]*\).*/\1/p' setup.sh)
+          python -m pip install "playwright==${playwright:?}" "imageio-ffmpeg==${ffmpeg:?}"
+          python -m playwright install --with-deps chromium
+
+      - name: Run tests
+        working-directory: tests
+        run: python -m unittest -v test_unit test_v2 test_review test_mock_provider test_capture_timeout.GuardTests
