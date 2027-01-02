@@ -4,52 +4,41 @@ from __future__ import annotations
 
 import json
 from html import escape
+from pathlib import Path
+from string import Template
 
 from . import catalog
 from .model import EDITED_KO, EVIDENCE, github_url
 
-FORM_JS = """
-const PRESETS = __PRESETS__;
-const V1 = __V1__;
-function boxes(){return Array.from(document.querySelectorAll('input[name=d]'));}
-function setChecked(keys){boxes().forEach(b=>{b.checked=keys.includes(b.value);}); count();}
-function applyRole(){const r=document.querySelector('input[name=role]:checked'); if(!r) return; setChecked(PRESETS[r.value]||[]);}
-function resetRole(){const r=document.querySelector('input[name=role]:checked'); setChecked(r?(PRESETS[r.value]||[]):V1);}
-function setAll(on){boxes().forEach(b=>b.checked=on); count();}
-function cat(c){const bs=boxes().filter(b=>b.dataset.cat===c); const on=!bs.every(b=>b.checked); bs.forEach(b=>b.checked=on); count();}
-function count(){const n=boxes().filter(b=>b.checked).length; const el=document.getElementById('selcount'); if(el) el.textContent=n+'개 선택';
- if(n>0){const m=document.getElementById('selerr'); if(m){m.style.display='none'; m.textContent='';}
-  document.querySelectorAll('[data-selerr]').forEach(x=>x.remove());}}
-function addMember(){const t=document.getElementById('members'); const n=t.querySelectorAll('tr').length; if(n>12) return;
- const tr=document.createElement('tr'); tr.innerHTML="<td><input type='text' name='member_name' aria-label='팀원 이름'></td><td><input type='text' name='member_role' aria-label='팀원 역할'></td><td><input type='text' name='member_comment' aria-label='팀원 소감'></td>"; t.appendChild(tr);}
-document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('input[name=role]').forEach(r=>r.addEventListener('change',applyRole));
- boxes().forEach(b=>b.addEventListener('change',count)); count();
- document.getElementById('jobform').addEventListener('submit',e=>{
-  if(!boxes().some(b=>b.checked)){e.preventDefault(); const m=document.getElementById('selerr'); m.textContent='만들 결과물을 하나 이상 골라 주세요.'; m.style.display='block'; m.scrollIntoView();}
-  const v=document.querySelector('input[name=videos]'); const lim=__VMAX__*1024*1024;
-  if(v && v.files.length>__VCOUNT__){e.preventDefault(); alert('화면 녹화 파일은 최대 __VCOUNT__개까지 올릴 수 있습니다.');}
-  else if(v){for(const f of v.files){if(f.size>lim){e.preventDefault(); alert('화면 녹화 파일 '+f.name+'이(가) __VMAX__MB보다 큽니다.'); break;}}}
- });});
-"""
+UI = Path(__file__).with_name("ui")
 
 
-def form_body(s, values: dict, err_html: str, qinfo: str, again: str) -> str:
+def form_body(s, values: dict, err_html: str, qinfo: str, again: str, notice: str = "") -> str:
+    """Render one authenticated wizard. Only the final step posts to /jobs."""
     v = values
-    sel = v.get("_selection")
-    if sel is None:
-        sel = catalog.V1_DEFAULT
+    sel = v.get("_selection", catalog.V1_DEFAULT)
     role = v.get("role", "")
-    roles = "".join(
-        f"<label class='pill'><input type='radio' name='role' value='{k}'{' checked' if role == k else ''}> {escape(t)}</label>"
-        for k, t, _p in catalog.ROLES)
-    cats = []
-    for ck, ct in catalog.CATEGORIES:
+    categories = []
+    for key, title in catalog.CATEGORIES:
         items = "".join(
-            f"<label class='deliv'><input type='checkbox' name='d' value='{k}' data-cat='{ck}'{' checked' if k in sel else ''}>"
-            f" <b>{escape(t)}</b> <span class='hint'>{escape(desc)}</span></label>"
-            for k, t, c, desc in catalog.DELIVERABLES if c == ck)
-        cats.append(f"<fieldset class='cat'><legend>{escape(ct)} <button type='button' class='small' onclick=\"cat('{ck}')\">"
-                    f"{escape(ct)} 모두 선택/해제</button></legend>{items}</fieldset>")
+            f"<div class='option'><label><input type='checkbox' name='d' value='{k}'"
+            f"{' checked' if k in sel else ''}><span>{escape(t)}</span><small>{escape(desc)}</small></label></div>"
+            for k, t, category, desc in catalog.DELIVERABLES if category == key)
+        categories.append(
+            f"<fieldset class='cat'><legend>{escape(title)} <output></output></legend>"
+            f"<button type='button' class='toggle' aria-label='{escape(title)} 모두 선택/해제'>그룹 선택</button>"
+            f"{items}</fieldset>")
+    config = {
+        "roles": catalog.ROLE_TITLE,
+        "presets": catalog.ROLE_PRESET,
+        "default": catalog.V1_DEFAULT,
+        "rejected": bool(values),
+        "limits": {
+            "images": [s.upload_max_files, s.upload_max_mb],
+            "videos": [s.video_max_files, s.video_max_mb],
+            "chat_files": [s.chat_max_files, s.chat_max_mb],
+        },
+    }
     members = v.get("_members") or []
     rows = ""
     for i in range(max(3, len(members))):
@@ -57,35 +46,16 @@ def form_body(s, values: dict, err_html: str, qinfo: str, again: str) -> str:
         rows += (f"<tr><td><input type='text' name='member_name' aria-label='팀원 이름' value='{escape(m.get('name', ''))}'></td>"
                  f"<td><input type='text' name='member_role' aria-label='팀원 역할' value='{escape(m.get('role', ''))}'></td>"
                  f"<td><input type='text' name='member_comment' aria-label='팀원 소감' value='{escape(m.get('comment', ''))}'></td></tr>")
-    js = (FORM_JS.replace("__PRESETS__", json.dumps(catalog.ROLE_PRESET)).replace("__V1__", json.dumps(catalog.V1_DEFAULT))
-          .replace("__VMAX__", str(s.video_max_mb)).replace("__VCOUNT__", str(s.video_max_files)))
     chk = " checked" if v.get("auto_link", "1") else ""
     consent = " checked" if v.get("chat_consent") else ""
-    return f"""<div class='card'><h2>프로젝트 문서 만들기</h2>{err_html}{qinfo}
-<form id='jobform' method='post' action='/jobs' enctype='multipart/form-data'>
-<input type='hidden' name='sel' value='1'>
-<label>GitHub 저장소 주소 (필수) <span class='hint'>공개 저장소만 가능합니다</span></label>
-<input type='text' name='repo_url' required placeholder='https://github.com/소유자/저장소' value='{escape(v.get("repo_url", ""))}'>
-
-<h3>1. 역할과 만들 결과물</h3>
-<p class='hint'>역할을 고르면 그 역할의 추천 구성이 체크됩니다. 어떤 결과물이든 자유롭게 더하거나 뺄 수 있습니다.
-처음에는 기본 7종 문서(기획안, 기능 명세서, IA 및 화면 설계서, DB 스키마, API 문서, 배포 결과물, 회고)가 체크되어 있습니다.
-표시 수준(핵심 요약·구조 이해·상세 정보)은 결과 화면에서 따로 고릅니다.</p>
-<div class='roles' role='radiogroup' aria-label='역할'>{roles}</div>
-<p class='tools'><button type='button' class='small' onclick='setAll(true)'>전체 선택</button>
-<button type='button' class='small' onclick='setAll(false)'>전체 해제</button>
-<button type='button' class='small' onclick='resetRole()'>역할 추천 구성으로 되돌리기</button> <span id='selcount' class='hint'></span></p>
-<div id='selerr' role='alert' style='display:none;background:#fff5f5;border:1px solid #ffa8a8;color:#c92a2a;padding:10px 12px;border-radius:6px'></div>
-{''.join(cats)}
-
-<h3>2. 선택 입력 (모두 비워도 됩니다)</h3>
+    options = f"""<details><summary>프로젝트 정보와 팀원</summary>
 <label>배포 주소 <span class='hint'>직접 실행에 실패하거나 네이티브 앱이면 이 주소를 캡처합니다</span></label>
 <input type='text' name='deploy_url' placeholder='https://...' value='{escape(v.get("deploy_url", ""))}'>
 <label>시연 영상 주소 <span class='hint'>문서에 링크로 싣습니다. 파일로 직접 받을 수 있는 영상 주소(.mp4 등)만 화면 분석에 씁니다</span></label>
 <input type='text' name='demo_url' placeholder='https://.../demo.mp4' value='{escape(v.get("demo_url", ""))}'>
 <label>팀원별 이름·역할·소감 <span class='hint'>소감은 그 팀원이 적은 경우에만 그 이름으로 회고에 실립니다</span></label>
 <table class='members'><thead><tr><th>이름</th><th>역할</th><th>소감</th></tr></thead><tbody id='members'>{rows}</tbody></table>
-<p><button type='button' class='small' onclick='addMember()'>팀원 줄 추가</button></p>
+<p><button type='button' class='small' id='addMember'>팀원 줄 추가</button></p>
 <label>개발 일정</label>
 <textarea name='schedule' placeholder='예: 1주차 기획, 2주차 구현…'>{escape(v.get("schedule", ""))}</textarea>
 <label>기획 메모 <span class='hint'>원래 기획한 요구사항과 우선순위를 한 줄에 하나씩 적어 주세요</span></label>
@@ -95,17 +65,17 @@ def form_body(s, values: dict, err_html: str, qinfo: str, again: str) -> str:
 <label>회고 자유 텍스트 <span class='hint'>잘된 점·아쉬운 점·배운 점·시도할 점을 적어 주세요</span></label>
 <textarea name='retro_text'>{escape(v.get("retro_text", ""))}</textarea>
 
-<h3>3. 화면 자료 (선택)</h3>
+</details><details><summary>스크린샷과 화면 녹화</summary>
 <div class='warn'>올린 스크린샷·녹화 속 개인정보(이름, 이메일, 전화번호 등)는 지울 수 없습니다. 화면 자료를 코드의 화면과 자동으로
 연결할 때 이미지가 AI(운영자의 Claude)에 보내질 수 있습니다. 원하지 않으면 아래 자동 연결을 끄세요(끄면 이미지를 AI에 보내지 않습니다).
 화면 관련 결과물을 고른 경우에만 분석합니다.</div>
 <label><input type='checkbox' name='auto_link' value='1'{chk}> 화면 자료를 코드의 화면에 자동 연결(이미지를 AI에 보냄)</label>
 <label>스크린샷 이미지 <span class='hint'>PNG/JPG/GIF/WebP, 최대 {s.upload_max_files}장·장당 {s.upload_max_mb}MB</span></label>
-{again}<input type='file' name='images' accept='image/png,image/jpeg,image/gif,image/webp' multiple>
+<input type='file' name='images' accept='image/png,image/jpeg,image/gif,image/webp' multiple>
 <label>화면 녹화 파일 <span class='hint'>MP4/MOV/WebM, 최대 {s.video_max_files}개·각 {s.video_max_mb}MB. 격리 환경에서 대표 화면을 뽑습니다</span></label>
 <input type='file' name='videos' accept='video/mp4,video/quicktime,video/webm,video/x-matroska' multiple>
 
-<h3>4. AI 대화 기록 (선택)</h3>
+</details><details><summary>AI 대화 기록</summary>
 <p class='hint'>ChatGPT·Claude 공식 내보내기(conversations.json 또는 내보내기 ZIP), Claude Code·Codex 대화 파일(.jsonl), Markdown·TXT를 올리거나
 붙여 넣을 수 있습니다. 토큰·키·쿠키·이메일·전화번호는 저장하기 전에 지웁니다. 개인 대화를 자동으로 모으지 않습니다.
 최대 {s.chat_max_files}개·각 {s.chat_max_mb}MB, 분석에는 앞부분 {s.chat_max_chars:,}자까지만 씁니다.</p>
@@ -114,8 +84,15 @@ def form_body(s, values: dict, err_html: str, qinfo: str, again: str) -> str:
 <label>대화 붙여 넣기</label><textarea name='chat_text'>{escape(v.get("chat_text", ""))}</textarea>
 <label>대화 공유 링크 <span class='hint'>https://chatgpt.com/share/… 또는 https://claude.ai/share/… (읽을 수 있을 때만 씁니다)</span></label>
 <input type='text' name='chat_link' value='{escape(v.get("chat_link", ""))}'>
-<p><button>문서 생성 시작</button></p></form></div>
-<script>{js}</script>"""
+</details>"""
+    return Template((UI / "form.html").read_text(encoding="utf-8")).substitute(
+        address=escape(v.get("repo_url", "")), role=escape(role), categories="".join(categories),
+        options=options, error=err_html, quota=qinfo, again=again, notice=notice, days=f"{s.retention_days:g}",
+        catalog=json.dumps(config, ensure_ascii=False).replace("<", r"\u003c"),
+        css=(UI / "form.css").read_text(encoding="utf-8"),
+        examples=(UI / "examples.js").read_text(encoding="utf-8"),
+        script=(UI / "form.js").read_text(encoding="utf-8"),
+    )
 
 
 EXPLORE_CSS = """
