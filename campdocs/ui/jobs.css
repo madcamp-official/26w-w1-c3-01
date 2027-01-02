@@ -1,0 +1,64 @@
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 85% 45%,#f5e6ca,transparent 48%),#fcf9f2;background-attachment:fixed;color:#241e15;font:16px/1.65 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.032em;overflow-wrap:anywhere}
+header,main{width:min(88%,1120px);margin:auto}
+header{height:88px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dccfba}
+header a{color:#211e18}
+header b{font:italic bold 36px Georgia,serif;letter-spacing:-2px}
+header b span{color:#b58233}
+main{padding:36px 0 72px}
+.card{padding:clamp(20px,3vw,34px);background:#fffdf8;border:1px solid #e7dbc8;border-radius:19px;margin-bottom:20px;box-shadow:0 10px 35px #69400a07}
+h2,h3,h4{line-height:1.35;letter-spacing:-.045em;margin:0 0 .75em}
+h3{font-size:22px}
+h4{margin-top:1.1em}
+.card>:last-child{margin-bottom:0}
+a{color:#855618;text-underline-offset:3px}
+.hint,ul.steps{font-size:14px;color:#706351;font-weight:400}
+.big{font-size:clamp(18px,2.4vw,26px);font-weight:750;letter-spacing:-.04em}
+button,input,textarea,select{font:inherit;accent-color:#896122;letter-spacing:inherit}
+input[type=text],input[type=url],input[type=password],textarea,select{border:1px solid #d6cab6;background:white;color:#201d17;padding:11px 12px;border-radius:9px;max-width:100%}
+input[type=text],input[type=url],input[type=password],textarea{width:100%}
+textarea{min-height:100px}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #b58233;outline-offset:3px}
+button,a.btn{background:#262118;color:#ffe1a2;border-radius:10px;font-weight:650;border:none;padding:12px 20px;cursor:pointer;display:inline-block;text-decoration:none}
+button:hover,a.btn:hover{background:#453623}
+button.link{font-size:14px;color:#514537;background:none;padding:8px}
+a.btn{margin:0 15px 8px 0}
+label{display:block;font-weight:650;margin:12px 0 6px}
+.login{max-width:440px;margin:clamp(40px,12svh,135px) auto;padding:36px}
+.login h2:before{display:block;content:"AFTERPUSH   /   ACCESS";color:#936422;font:700 11px Arial;letter-spacing:.16em;margin-bottom:16px}
+.login p{color:#746754;font-size:15px}
+.login button{width:100%;margin-top:5px}
+.login label{font-size:14px}
+.err,.warn,.ok{padding:12px 15px;margin:12px 0;border-radius:10px;font-size:14px;background:#fcf0d5;color:#674710}
+.err{background:#ffebe6;color:#8c261c}
+.ok{background:#e6f1e6;color:#235732}
+summary{cursor:pointer;font-weight:600}
+.stages{list-style:none;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:7px;font-size:14px}
+.stages li{font-weight:600;padding:10px;text-align:center;border-radius:8px;color:#756957;background:#f4f0e9}
+.stages li.done{background:#f6e3be;color:#694711}
+.stages li.now{background:#282219;color:#ffda8f}
+.stages li.skip,ul.steps .skip{color:#887e70;text-decoration:line-through}
+.tag,.pill,.small{display:inline-block;font-size:14px;margin:3px 5px 3px 0;font-weight:500;padding:5px 10px;border-radius:9px;background:#f6ebd7;color:#624216}
+.pill{cursor:pointer}
+button.small:hover{background:#ecd4a5}
+table{border-collapse:collapse;max-width:100%}
+td{padding:6px 18px 6px 0;vertical-align:top;border-bottom:1px solid #eee5d7}
+td:first-child{min-width:105px}
+.cat{margin:15px 0;border:1px solid #ded0b6;border-radius:10px;min-width:0}
+.cat legend{font-weight:bold}
+label.deliv{font-weight:400}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}
+.shots img{border-radius:8px;max-width:100%}
+#explore .controls{gap:10px;justify-content:space-between}
+#explore section{border-color:#ded2c0;margin-top:22px;padding-top:20px}
+#explore .item,#explore .diagram{background:#fffdfa;border-color:#e5d9c7;padding:12px}
+#explore .rec h3::after{color:#926115}
+#explore .item:target{outline-color:#c59548}
+#explore .item{scroll-margin-top:16px}
+#explore section{overflow-x:auto}
+@media(max-width:650px){
+ header,main{width:92%}header{height:68px}header b{font-size:27px}main{padding:22px 0}
+ .card{padding:16px}body{font-size:15px}.login{padding:25px}
+ .stages{display:flex;flex-wrap:wrap;font-size:12px;gap:4px}.stages li{padding:5px 9px}
+ td:first-child{min-width:75px}td{padding-right:8px}
+}

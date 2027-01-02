@@ -23,39 +23,15 @@ from .store import STAGES, Store
 IMG_MAGIC = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"GIF8": ".gif", b"RIFF": ".webp"}
 COOKIE = "campdocs_auth"
 
-CSS = """
-*{box-sizing:border-box} body{font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;margin:0;
-background:#f4f6fb;color:#1f2328} header{background:#3b5bdb;color:#fff;padding:14px 24px;display:flex;
-justify-content:space-between;align-items:center} header a{color:#fff} main{max-width:1100px;margin:24px auto;padding:0 16px}
-.card{background:#fff;border-radius:10px;padding:22px 24px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:18px}
-label{display:block;font-weight:700;margin:14px 0 6px} .hint{color:#666;font-size:13px;font-weight:400}
-input[type=text],input[type=url],input[type=password],textarea{width:100%;padding:10px;border:1px solid #ced4da;
-border-radius:6px;font-size:15px} textarea{min-height:140px} button{background:#3b5bdb;color:#fff;border:0;
-border-radius:6px;padding:11px 20px;font-size:15px;cursor:pointer} button.link{background:none;color:#fff;padding:0}
-.err{background:#fff5f5;border:1px solid #ffa8a8;color:#c92a2a;padding:10px 12px;border-radius:6px;margin-bottom:12px}
-.warn{background:#fff9db;border:1px solid #ffe066;padding:10px 12px;border-radius:6px;margin:8px 0}
-.ok{background:#ebfbee;border:1px solid #8ce99a;padding:10px 12px;border-radius:6px;margin:8px 0}
-ol.stages{list-style:none;padding:0;display:flex;gap:6px;flex-wrap:wrap} ol.stages li{padding:6px 12px;border-radius:14px;
-background:#e9ecef;color:#868e96} ol.stages li.done{background:#d3f9d8;color:#2b8a3e} ol.stages li.now{background:#3b5bdb;
-color:#fff;font-weight:700} .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
-.shots img{width:100%;border:1px solid #dee2e6;border-radius:6px} .big{font-size:22px;font-weight:700}
-.tag{display:inline-block;background:#e7f5ff;color:#1971c2;border-radius:10px;padding:2px 9px;margin:2px;font-size:13px}
-a.btn{display:inline-block;background:#2f9e44;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:700}
-table{border-collapse:collapse} td{padding:3px 10px 3px 0;vertical-align:top}
-.pill{display:inline-block;font-weight:400;margin:3px 10px 3px 0} .roles .pill{background:#edf2ff;border-radius:14px;padding:4px 10px}
-fieldset.cat{border:1px solid #dee2e6;border-radius:8px;margin:10px 0;padding:6px 12px} fieldset.cat legend{font-weight:700}
-label.deliv{font-weight:400;margin:6px 0} button.small{background:#e9ecef;color:#212529;padding:4px 10px;font-size:13px}
-table.members input{width:100%} table.members td{padding:2px} ol.stages li.skip{background:#f1f3f5;color:#adb5bd;text-decoration:line-through}
-ul.steps{font-size:13px;color:#495057} ul.steps .skip{color:#adb5bd}
-"""
+CSS = (views.UI / "jobs.css").read_text(encoding="utf-8")
 
 
 def page(title: str, body: str, authed=True) -> bytes:
     head = ("<form method='post' action='/logout' style='margin:0'><button class='link'>나가기</button></form>"
             if authed else "")
     return (f"<!doctype html><html lang='ko'><head><meta charset='utf-8'><meta name='viewport' "
-            f"content='width=device-width,initial-scale=1'><title>{escape(title)} · 캠프 문서 생성기</title>"
-            f"<style>{CSS}</style></head><body><header><a href='/' style='text-decoration:none'><b>몰입캠프 프로젝트 문서 자동 생성기</b></a>"
+            f"content='width=device-width,initial-scale=1'><title>{escape(title)} · Afterpush</title>"
+            f"<style>{CSS}</style></head><body><header><a href='/' style='text-decoration:none'><b>Afterpush<span>.</span></b></a>"
             f"{head}</header><main>{body}</main></body></html>").encode("utf-8")
 
 
@@ -201,9 +177,9 @@ def make_handler(app: App):
             if not nxt.startswith("/") or nxt.startswith("//"):
                 nxt = "/"
             err = f"<div class='err'>{escape(error)}</div>" if error else ""
-            body = (f"<div class='card'><h2>입장 코드</h2>{err}<p>운영자에게 받은 입장 코드를 넣어 주세요.</p>"
+            body = (f"<div class='card login'><h2>입장 코드</h2>{err}<p>운영자에게 받은 입장 코드를 넣어 주세요.</p>"
                     f"<form method='post' action='/login'><input type='hidden' name='next' value='{escape(nxt)}'>"
-                    "<label>입장 코드</label><input type='password' name='code' autofocus required>"
+                    "<label for='code'>입장 코드</label><input id='code' type='password' name='code' autofocus required>"
                     "<p><button>입장</button></p></form></div>")
             self.send(401 if error else 200, page("입장", body, authed=False))
 
@@ -234,18 +210,17 @@ def make_handler(app: App):
             left = max(0, s.daily_limit - used)
             shown = error or (f"오늘 생성 가능 횟수({s.daily_limit}회)를 모두 사용했습니다. 내일 다시 이용해 주세요."
                               if left == 0 else "")
-            # the no-selection message clears itself as soon as a deliverable is ticked (see FORM_JS count())
+            # the no-selection message clears itself as soon as a deliverable is ticked (see form.js refreshCount())
             mark = " data-selerr='1'" if error and error == NO_SELECTION else ""
             err = f"<div class='err'{mark}>{escape(shown)}</div>" if shown else ""
             q = store.queue()
             qinfo = f"<p class='hint'>지금 대기 중인 생성 {len(q)}건 · 오늘 남은 생성 {left}/{s.daily_limit}회</p>"
+            notice = ""
             if mock:
-                qinfo += (f"<div class='warn'>{mock_dev.WARNING} "
+                notice = (f"<div class='warn mode'>{mock_dev.WARNING} "
                           f"실패 화면을 보려면 <code>{mock_dev.FAIL_REPO}</code>를 입력하세요.</div>")
-            body = views.form_body(s, v, err, qinfo, again) + (
-                f"<div class='card hint'>생성은 한 번에 하나씩 차례로 처리됩니다. 결과는 {s.retention_days:g}일 뒤 자동 삭제됩니다. "
-                "결과는 고른 결과물의 Markdown, 합친 PDF 1개, 이미지 폴더를 ZIP 한 개로 받습니다.</div>")
-            self.send(400 if error else 200, page("문서 만들기", body))
+            body = views.form_body(s, v, err, qinfo, again, notice)
+            self.send(400 if error else 200, body.encode("utf-8"))
 
         def read_multipart(self):
             """Spool the request body to disk (uploads can be large) and parse it there."""
