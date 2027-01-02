@@ -1,0 +1,22 @@
+[Unit]
+Description=CampDocs Project Documentation Generator
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+__USER_DIRECTIVES__WorkingDirectory=__APP_DIR__
+# Reuses ./run.sh via deploy/service.sh run-foreground so CAMPDOCS_AI_PROVIDER
+# defaults to mock and personal AI credential vars are stripped in preview mode.
+# Note: Do not add NoNewPrivileges=yes or PrivateUsers=yes; bubblewrap requires
+# unprivileged user namespaces for isolated project execution.
+ExecStart=__APP_DIR__/deploy/service.sh run-foreground --env-file __ENV_FILE__
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillMode=mixed
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=__WANTED_BY__
