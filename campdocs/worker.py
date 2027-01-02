@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import (ai_tasks, capture_process, catalog, chatlog, detect, extract_api, extract_calls, extract_schema, github, media,
-               notion, runner, screens as screens_mod)
+               mock_dev, notion, runner, screens as screens_mod)
 from .ai import AIClient, AIError
 from .assemble import assemble
 from .bundle import write_bundle
@@ -115,7 +115,8 @@ def rerender(settings, store, job_id: str):
         model["ai"]["cap"] = old.get("ai", {}).get("cap")
         model["ai"]["calls_this_run"] = 0
         (jd / "model" / "project_model.json").write_text(json.dumps(model, ensure_ascii=False, indent=1), encoding="utf-8")
-        files = write_bundle(model, selection, jd, jd / "assets")
+        offline = settings.ai_provider == "mock" or bool(job["inputs"]["repo_info"].get("mock"))
+        files = write_bundle(model, selection, jd, jd / "assets", offline=offline)
         res = job["result"]
         res.update(files=files["files"], link_problems=files.get("link_problems", []))
         store.update(job_id, result=res)
@@ -127,6 +128,10 @@ class Worker:
         self.store = store
         self._stop = threading.Event()
         self.current: str | None = None
+
+    @property
+    def mock(self) -> bool:
+        return self.s.ai_provider == "mock"
 
     def lock(self, job_id: str) -> threading.Lock:
         return job_lock(job_id)
@@ -160,6 +165,8 @@ class Worker:
     def stage(self, job_id, idx, note=None):
         self.store.update(job_id, stage=STAGES[idx], stage_index=idx)
         self.store.add_event(job_id, f"{STAGES[idx]} 시작" + (f": {note}" if note else ""))
+        if self.mock:
+            self._stop.wait(mock_dev.STAGE_SECONDS)
 
     def work(self, jd: Path, job_id: str, step: str, decision: str, why: str = "", seconds: float = 0.0, mode="new"):
         rec = {"t": round(time.time(), 1), "step": step, "label": catalog.ANALYSIS_KO.get(step, step),
@@ -225,15 +232,19 @@ class Worker:
         assets = jd / "assets"
         assets.mkdir(parents=True, exist_ok=True)
         info = inp["repo_info"]
-        repo = jd / "repo"
+        if self.mock != bool(info.get("mock")):
+            raise github.RepoError("이 작업을 만든 AI 모드로 서버를 실행한 뒤 다시 시도해 주세요.")
+        repo = mock_dev.REPO if self.mock else jd / "repo"
 
         # ---------------- 분석
         self.stage(job_id, 0)
+        if self.mock and info["html_url"].lower() == mock_dev.FAIL_REPO:
+            raise github.RepoError(mock_dev.FAIL_MESSAGE)
         base = (cache.get("base") or {}).get("data")
         steps = catalog.plan_steps(selection, cache if mode == "add" else {}, flags,
                                    runnable_of(base["analysis"]) if base else None)
         need_repo = base is None or any(s["decision"] == "run" and s["step"] in REPO_STEPS for s in steps)
-        if need_repo:
+        if need_repo and not self.mock:
             if not (info.get("prefetched") and (repo / ".git").is_dir()) or mode == "add":
                 shutil.rmtree(repo, ignore_errors=True)
                 github.clone(self.s, info["owner"], info["repo"], repo, timeout=max(5, int(min(300, b.left(b.run_end)))))
@@ -269,14 +280,14 @@ class Worker:
                 cache[name] = {"status": "failed", "data": None, "error": str(e)[:300], "at": time.time()}
                 self.work(jd, job_id, name, "failed", str(e)[:200], time.time() - t0, mode)
 
-        step("db", lambda: extract_schema.extract_schema(repo))
+        step("db", lambda: extract_schema.extract_schema(repo, use_git=not self.mock))
 
         def api_step():
             routes = extract_api.extract_api(repo)
             return {"routes": routes, "calls": extract_calls.extract_calls(repo, routes)}
         step("api", api_step)
         step("routes", lambda: screens_mod.analyze(repo, analysis))
-        step("commits", lambda: github.commit_history(repo))
+        step("commits", mock_dev.commit_history if self.mock else lambda: github.commit_history(repo))
         step("team", lambda: self._team(inp, warnings, b))
         step("chat", lambda: self._chat_meta(jd))
         self.store.update(job_id, warnings=list(warnings))
@@ -293,7 +304,7 @@ class Worker:
             cache["run"] = {"status": "done", "data": redact_obj(self._run(job_id, jd, repo, analysis, b, assets, inp, warnings)),
                             "seconds": 0, "at": time.time()}
             cache["run"]["seconds"] = round(time.time() - t0, 1)
-            self.work(jd, job_id, "run", "run", "", time.time() - t0, mode)
+            self.work(jd, job_id, "run", "run", mock_dev.SCREEN_LABEL if self.mock else "", time.time() - t0, mode)
         else:
             self.work(jd, job_id, "run", decide["run"]["decision"], decide["run"]["why"], mode=mode)
             if decide["run"]["decision"] == "skip":
@@ -379,16 +390,19 @@ class Worker:
         # ---------------- 묶기
         self.store.update(job_id, warnings=list(warnings))
         self.stage(job_id, 4)
-        files = write_bundle(model, selection, jd, assets)
+        files = write_bundle(model, selection, jd, assets, offline=self.mock)
         return self.result(model, selection, files, warnings, ai.calls, steps)
 
     # ------------------------------------------------------------------ analyses
     def _base(self, repo: Path) -> dict:
-        analysis = detect.analyze(repo)
-        head = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%H%x1f%cI"], capture_output=True, text=True).stdout.strip()
-        sha, _, date = head.partition("\x1f")
-        branch = subprocess.run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True,
-                                text=True).stdout.strip()
+        analysis = detect.analyze(repo, use_railpack=not self.mock)
+        sha = date = branch = ""
+        if not self.mock:
+            head = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%H%x1f%cI"],
+                                  capture_output=True, text=True).stdout.strip()
+            sha, _, date = head.partition("\x1f")
+            branch = subprocess.run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True,
+                                    text=True).stdout.strip()
         plan = build_plan(analysis, self.s)
         howto = [{k: v for k, v in s.items() if k in ("name", "rel", "stack", "install", "build", "start", "static_dir", "port")}
                  for s in plan.get("services", [])]
@@ -419,7 +433,9 @@ class Worker:
 
     def _team(self, inp: dict, warnings: list, b: Budget) -> dict:
         text, parts, err = "", [], None
-        if inp.get("notion_url"):
+        if inp.get("notion_url") and self.mock:
+            err = "Mock 모드: 노션 링크를 읽지 않았습니다."
+        elif inp.get("notion_url"):
             try:
                 t = notion.fetch_notion_text(inp["notion_url"], timeout_s=max(5, int(min(45, b.left(b.run_end)))))
                 parts.append("notion")
@@ -485,6 +501,9 @@ class Worker:
             self.store.add_event(job_id, reason)
 
     def _run(self, job_id, jd, repo, analysis, b, assets, inp, warnings) -> dict:
+        if self.mock:
+            self.stage(job_id, 2, mock_dev.SCREEN_LABEL)
+            return mock_dev.capture(assets)
         handle = runner.run_project(self.s, job_id, jd, repo, analysis, b.run_end,
                                     log=lambda m: self.store.add_event(job_id, m), serve_until=b.capture_end)
         captures, network = [], []
@@ -517,7 +536,7 @@ class Worker:
         reason = reason or run_info.get("reason") or ""
         out = {"info": run_info, "captures": [], "network": [], "screen_source": "none", "screen_note": reason,
                "network_count": 0}
-        if inp.get("deploy_url"):
+        if inp.get("deploy_url") and not self.mock:
             self.store.add_event(job_id, "대체 경로: 배포 주소 캡처")
             pages, errs, _ = self._capture(job_id, jd, assets, "deploy", inp["deploy_url"], mobile, b, warnings)
             if pages:
@@ -538,13 +557,17 @@ class Worker:
             shutil.copy(jd / "uploads" / name, assets / dest)
             items.append({"file": dest, "source": "upload", "orig_name": (job.get("upload_names") or {}).get(name, "")})
         videos = [jd / "uploads" / v for v in job.get("videos") or []]
-        if inp.get("demo_url"):
+        if inp.get("demo_url") and not self.mock:
             path, note = media.fetch_demo_video(self.s, inp["demo_url"], jd / "uploads" / "demo")
             if path:
                 videos.append(path)
             elif note:
                 warnings.append(note)
-        if videos:
+        if videos and self.mock:
+            note = "Mock 모드: 녹화 파일에서 화면을 추출하지 않았습니다."
+            if note not in warnings:
+                warnings.append(note)
+        elif videos:
             frames, warns = media.extract_frames(self.s, job_id, jd, videos, assets,
                                                  log=lambda m: self.store.add_event(job_id, m),
                                                  timeout_s=self.s.video_timeout_s)
@@ -573,7 +596,8 @@ class Worker:
         ai_errors = {t: v["error"] for t, v in model["ai"]["tasks"].items() if v["status"] == "failed"}
         return {
             "kind": p["kind"], "kind_label": p["kind_label"], "techs": p["techs"], "commit": p.get("commit"),
-            "screens": primary or shots, "screen_source": src, "screen_source_ko": SOURCE_KO.get(src, src),
+            "screens": primary or shots, "screen_source": src,
+            "screen_source_ko": mock_dev.SCREEN_LABEL if self.mock and src == "run" else SOURCE_KO.get(src, src),
             "screen_note": run.get("screen_note") or "", "run_ok": bool(info.get("ok")), "run_reason": info.get("reason", ""),
             "run_decision": run.get("decision"), "leftover_processes": info.get("leftover_processes", 0),
             "tables": len(model["tables"]), "endpoints": len(model["apis"]), "screens_count": len(model["screens"]),

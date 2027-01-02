@@ -107,7 +107,7 @@ def check_links(bundle_dir: Path, files: dict[str, str]) -> tuple[dict[str, str]
     return fixed, problems
 
 
-def write_bundle(model: dict, selection: list[str], jd: Path, assets: Path) -> dict:
+def write_bundle(model: dict, selection: list[str], jd: Path, assets: Path, *, offline: bool = False) -> dict:
     from playwright.sync_api import sync_playwright
     name = f"{model['project']['repo']}-문서"
     out = jd / "out"
@@ -119,7 +119,7 @@ def write_bundle(model: dict, selection: list[str], jd: Path, assets: Path) -> d
     svgs = diagram_svgs(model, selection)
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        page = browser.new_page()
+        page = browser.new_page(offline=offline)
         allowed = (bundle_dir.resolve().as_uri(), (TOOLS / "fonts").resolve().as_uri())
         page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(allowed) or
                    r.request.url.startswith("data:") else r.abort())

@@ -79,7 +79,8 @@ class Store:
 
     def try_create(self, inputs: dict, files: list[tuple[str, bytes]],
                    prefetched: Path | None = None, selection: list[str] | None = None,
-                   videos: list[tuple[str, Path]] = (), chat: dict | None = None) -> tuple[dict | None, str]:
+                   videos: list[tuple[str, Path]] = (), chat: dict | None = None,
+                   warnings: list[str] | None = None) -> tuple[dict | None, str]:
         """Count against today's limit and enqueue atomically. Returns (job, error).
         `prefetched` is a clone made during validation; it becomes the job's repo before the job is visible."""
         with _lock:
@@ -94,7 +95,7 @@ class Store:
             job = {
                 "id": job_id, "created": now, "queued_at": now, "status": "queued", "stage": None,
                 "stage_index": -1, "inputs": inputs, "uploads": [], "upload_names": {}, "videos": [], "events": [],
-                "warnings": [], "result": None, "error": None, "selection": selection, "mode": "new",
+                "warnings": warnings or [], "result": None, "error": None, "selection": selection, "mode": "new",
                 "expires": now + self.s.retention_days * 86400,
             }
             d = self.job_dir(job_id)

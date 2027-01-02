@@ -52,12 +52,12 @@ def _private_host(host: str) -> bool:
     return False
 
 
-def check_public_url(url: str) -> str | None:
+def check_public_url(url: str, *, resolve: bool = True) -> str | None:
     """Reason (Korean) why a deploy URL may not be opened, or None."""
     p = urlparse(url)
     if p.scheme not in ("http", "https") or not p.hostname:
         return "배포 주소는 http:// 또는 https:// 로 시작해야 합니다."
-    if _private_host(p.hostname):
+    if resolve and _private_host(p.hostname):
         return "배포 주소가 내부 네트워크 주소이거나 찾을 수 없는 주소입니다."
     return None
 

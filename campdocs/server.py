@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
-from . import capture, catalog, chatlog, github, media, notion, views
+from . import capture, catalog, chatlog, github, media, mock_dev, notion, views
 from .store import STAGES, Store
 
 IMG_MAGIC = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"GIF8": ".gif", b"RIFF": ".webp"}
@@ -87,6 +87,7 @@ NO_SELECTION = "만들 결과물을 하나 이상 골라 주세요. 결과물을
 def make_handler(app: App):
     s = app.s
     store = app.store
+    mock = s.ai_provider == "mock"
 
     class H(BaseHTTPRequestHandler):
         server_version = "campdocs"
@@ -238,6 +239,9 @@ def make_handler(app: App):
             err = f"<div class='err'{mark}>{escape(shown)}</div>" if shown else ""
             q = store.queue()
             qinfo = f"<p class='hint'>지금 대기 중인 생성 {len(q)}건 · 오늘 남은 생성 {left}/{s.daily_limit}회</p>"
+            if mock:
+                qinfo += (f"<div class='warn'>{mock_dev.WARNING} "
+                          f"실패 화면을 보려면 <code>{mock_dev.FAIL_REPO}</code>를 입력하세요.</div>")
             body = views.form_body(s, v, err, qinfo, again) + (
                 f"<div class='card hint'>생성은 한 번에 하나씩 차례로 처리됩니다. 결과는 {s.retention_days:g}일 뒤 자동 삭제됩니다. "
                 "결과는 고른 결과물의 Markdown, 합친 PDF 1개, 이미지 폴더를 ZIP 한 개로 받습니다.</div>")
@@ -345,7 +349,7 @@ def make_handler(app: App):
             if deploy:
                 if not re.match(r"^https?://", deploy):
                     deploy = "https://" + deploy
-                reason = None if s.allow_private_deploy_urls else capture.check_public_url(deploy)
+                reason = None if s.allow_private_deploy_urls else capture.check_public_url(deploy, resolve=not mock)
                 if reason:
                     return reject(reason)
             demo = values["demo_url"].strip()
@@ -382,7 +386,10 @@ def make_handler(app: App):
                     bad = chatlog.valid_share_link(chat_link)
                     if bad:
                         return reject(bad)
-                    msgs, err = chatlog.fetch_share(chat_link)
+                    if mock:
+                        msgs, err = [], "Mock 모드: 대화 공유 링크를 읽지 않았습니다."
+                    else:
+                        msgs, err = chatlog.fetch_share(chat_link)
                     if msgs:
                         sources.append({"name": "공유 링크", "format": "공유 링크", "messages": msgs, "text": ""})
                     else:
@@ -395,7 +402,7 @@ def make_handler(app: App):
             staging = store.staging_dir()
             try:
                 try:
-                    info = github.check_repo(s, values["repo_url"], staging)
+                    info = mock_dev.repo_info(values["repo_url"]) if mock else github.check_repo(s, values["repo_url"], staging)
                 except github.RepoError as e:
                     return reject(str(e))
                 inputs = {"repo_url": values["repo_url"].strip(), "repo_info": info, "deploy_url": deploy or None,
@@ -403,13 +410,12 @@ def make_handler(app: App):
                           "members": members, "schedule": values["schedule"].strip(), "plan_memo": values["plan_memo"].strip(),
                           "demo_url": demo, "auto_link": bool(values["auto_link"]), "chat_link": chat_link or None}
                 job, err = store.try_create(inputs, images, prefetched=staging if info.get("prefetched") else None,
-                                            selection=selection, videos=videos, chat=chat)
+                                            selection=selection, videos=videos, chat=chat,
+                                            warnings=([mock_dev.WARNING] if mock else []) + share_errors)
             finally:
                 shutil.rmtree(staging.parent, ignore_errors=True)
             if job is None:
                 return reject(err)
-            if share_errors:
-                store.update(job["id"], warnings=share_errors)
             self.redirect(f"/jobs/{job['id']}")
 
         def _job(self, job_id):
